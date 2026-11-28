@@ -88,4 +88,36 @@ public class AppDatabaseMigrationTest {
             assertEquals(1, cursor.getInt(0));
         }
     }
+
+    @Test
+    public void migrate3To4AddsBarcodeIndex() throws IOException {
+        SupportSQLiteDatabase db = mMigrationTestHelper.createDatabase(TEST_DB, 3);
+        ContentValues values = new ContentValues();
+        values.put("id", 1L);
+        values.put("name", "v3 item");
+        values.put("amount", 1);
+        values.put("archived", 0);
+        values.put("barcode", "3017620422003");
+        values.put("created_date_time", System.currentTimeMillis());
+        values.put("updated_date_time", System.currentTimeMillis());
+        db.insert("item", SQLiteDatabase.CONFLICT_FAIL, values);
+        db.close();
+
+        // validates the migrated schema against the exported 4.json as well
+        SupportSQLiteDatabase migrated = mMigrationTestHelper.runMigrationsAndValidate(
+                TEST_DB, 4, true, DbMigration.MIGRATION_3_4);
+        mMigrationTestHelper.closeWhenFinished(migrated);
+
+        // the index must exist under Room's default index name
+        try (Cursor cursor = migrated.query(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'item'")) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("index_item_barcode", cursor.getString(0));
+        }
+        // and the indexed column must still hold the migrated row's data
+        try (Cursor cursor = migrated.query("SELECT barcode FROM item WHERE id = 1")) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("3017620422003", cursor.getString(0));
+        }
+    }
 }

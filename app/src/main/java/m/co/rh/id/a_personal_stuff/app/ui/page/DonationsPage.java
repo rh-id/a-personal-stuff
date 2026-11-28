@@ -44,7 +44,8 @@ public class DonationsPage extends StatefulView<Activity> implements View.OnClic
             Context context = view.getContext();
             boolean opened = UiUtils.openWebUrl(context,
                     TAG, DONATE_URL,
-                    "No application available to open donation page");
+                    context.getString(m.co.rh.id.a_personal_stuff.base.
+                            R.string.error_no_app_to_open_link));
             if (opened) {
                 mProvider.get(ILogger.class)
                         .i(TAG, context.getString(R.string.donation_thank_you));

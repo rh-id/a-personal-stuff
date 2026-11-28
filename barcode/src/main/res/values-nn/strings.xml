@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_access_camera">Kan ikkje få tilgang til kameraet</string>
+    <string name="cd_back">Tilbake</string>
+    <string name="cd_toggle_flash">Slå av/på blits</string>
 </resources>

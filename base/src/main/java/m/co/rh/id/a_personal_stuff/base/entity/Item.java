@@ -2,6 +2,7 @@ package m.co.rh.id.a_personal_stuff.base.entity;
 
 import androidx.room.ColumnInfo;
 import androidx.room.Entity;
+import androidx.room.Index;
 import androidx.room.PrimaryKey;
 import androidx.room.TypeConverters;
 
@@ -11,7 +12,9 @@ import java.util.Date;
 
 import m.co.rh.id.a_personal_stuff.base.room.converter.Converter;
 
-@Entity(tableName = "item")
+// barcode index is non-unique: findItemsByBarcode returns a list,
+// multiple items can share the same barcode
+@Entity(tableName = "item", indices = {@Index(value = {"barcode"})})
 public class Item implements Serializable, Cloneable {
     @PrimaryKey(autoGenerate = true)
     public Long id;

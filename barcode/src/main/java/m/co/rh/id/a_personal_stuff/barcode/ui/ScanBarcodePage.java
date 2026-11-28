@@ -87,19 +87,30 @@ class ScanBarcodePage extends StatefulView<Activity> implements RequireNavigator
                 mCanAccessCamera.getSubject().observeOn(AndroidSchedulers.mainThread())
                         .subscribe(aBoolean -> {
                             if (aBoolean) {
-                                noAccessText.setVisibility(View.GONE);
-                                previewContainer.setVisibility(View.VISIBLE);
-                                if (mScanBarcodePreview == null) {
-                                    initScanBarcodePreview();
-                                } else {
+                                if (mScanBarcodePreview != null) {
                                     mScanBarcodePreview.dispose();
-                                    initScanBarcodePreview();
+                                    mScanBarcodePreview = null;
                                 }
-                                previewContainer.addView(mScanBarcodePreview);
+                                if (initScanBarcodePreview()) {
+                                    noAccessText.setVisibility(View.GONE);
+                                    previewContainer.setVisibility(View.VISIBLE);
+                                    previewContainer.addView(mScanBarcodePreview);
+                                    // flash is gone by default in the layout, only
+                                    // show it when the camera actually supports it
+                                    flashButton.setVisibility(mScanBarcodePreview.isFlashSupported()
+                                            ? View.VISIBLE : View.GONE);
+                                } else {
+                                    // camera failed to open: keep the camera-unavailable state visible
+                                    noAccessText.setVisibility(View.VISIBLE);
+                                    previewContainer.setVisibility(View.GONE);
+                                    previewContainer.removeAllViews();
+                                    flashButton.setVisibility(View.GONE);
+                                }
                             } else {
                                 noAccessText.setVisibility(View.VISIBLE);
                                 previewContainer.setVisibility(View.GONE);
                                 previewContainer.removeAllViews();
+                                flashButton.setVisibility(View.GONE);
                                 if (mScanBarcodePreview != null) {
                                     mScanBarcodePreview.dispose();
                                     mScanBarcodePreview = null;
@@ -114,12 +125,23 @@ class ScanBarcodePage extends StatefulView<Activity> implements RequireNavigator
         return rootLayout;
     }
 
-    private void initScanBarcodePreview() {
-        Camera camera = Camera.open();
+    private boolean initScanBarcodePreview() {
+        // Camera.open() remains a blocking call on the main thread here
+        // (residual ANR risk, a full threading fix is deferred)
+        Camera camera;
+        try {
+            camera = Camera.open();
+        } catch (RuntimeException e) {
+            // e.g. camera already in use by another process or broken hardware:
+            // keep the camera-unavailable state instead of crashing
+            mLogger.e(TAG, "(initScanBarcodePreview) Error opening camera: " + e.getMessage(), e);
+            return false;
+        }
         mScanBarcodePreview = new ScanBarcodePreview(mSvProvider.getContext(), camera, mSvProvider);
         mRxDisposer.add("provideNavigator_onBarcodeResult",
                 mScanBarcodePreview.getBarcodeResultFlow().observeOn(Schedulers.from(mExecutorService))
                         .subscribe(result -> mBarcodeResult.onNext(result)));
+        return true;
     }
 
     @Override

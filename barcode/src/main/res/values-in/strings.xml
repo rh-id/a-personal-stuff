@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_access_camera">Tidak dapat mengakses kamera</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_toggle_flash">Alihkan lampu kilat</string>
 </resources>

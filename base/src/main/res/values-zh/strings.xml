@@ -6,4 +6,5 @@
     <string name="add_photo">添加照片</string>
     <string name="title_no_record">无记录</string>
     <string name="image_position_counter">%1$d/%2$d</string>
+    <string name="error_no_app_to_open_link">没有可用于打开此链接的应用程序</string>
 </resources>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_access_camera">Kamera nicht zugänglich</string>
+    <string name="cd_back">Zurück</string>
+    <string name="cd_toggle_flash">Blitz umschalten</string>
 </resources>

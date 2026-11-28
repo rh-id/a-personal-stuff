@@ -771,14 +771,13 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         } else if (id == R.id.menu_item_open_off) {
             ItemState itemState = mItemState.getValue();
             if (itemState != null) {
-                String barcode = itemState.getItemBarcode();
-                if (barcode != null && !barcode.trim().isEmpty()) {
-                    String url = "https://world.openfoodfacts.org/product/"
-                            + Uri.encode(barcode.trim());
+                String url = UiUtils.buildOpenFoodFactsUrl(itemState.getItemBarcode());
+                if (url != null) {
                     // context is the anchor's context (passed from the popup's
                     // click listener) — the same activity hosting this card
                     UiUtils.openWebUrl(context, TAG, url,
-                            "No application available to open Open Food Facts page");
+                            context.getString(m.co.rh.id.a_personal_stuff.base.
+                                    R.string.error_no_app_to_open_link));
                 }
             }
         } else if (id == R.id.menu_item_archive) {

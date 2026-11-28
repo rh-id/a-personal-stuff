@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_access_camera">Kaamerale juurdepääs ebaõnnestus</string>
+    <string name="cd_back">Tagasi</string>
+    <string name="cd_toggle_flash">Lülita välklamp sisse/välja</string>
 </resources>

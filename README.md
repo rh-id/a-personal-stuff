@@ -24,7 +24,7 @@ The app is designed to track, manage, and remind you of your personal belongings
 *   **Statistics**: A dedicated statistics page (main menu → Statistics) with spending per month as a 12-month bar chart (device-local month buckets, missing months gap-filled at zero), the top 5 most-consumed items ranked by total used amount, and inventory summary cards showing the total inventory value (Σ price × amount) and the expired item count; the page live-refreshes on item, usage and purchase changes.
 *   **Checklists**: Create checklists over your items (e.g. a packing list when moving home), track progress by checking items off.
 *   **Maintenance Logs**: Keep track of repairs or maintenance tasks for specific items.
-*   **Barcode Support**: Scan 1D barcodes using the device camera and the ZXing library for quick input and searching.
+*   **Barcode Support**: Scan 1D barcodes using the device camera and the ZXing library for quick input, recall and searching — items with a barcode can be opened directly on their Open Food Facts product page.
 *   **Backup & Restore**: Export and import full app data as ZIP files, including images and thumbnails (backup format version 2, which adds the low stock threshold; version 1 backups still import).
 *   **Automatic Backup**: Scheduled backup (configurable interval in days, default every 30 days) to a folder you choose via the system folder picker (works with local storage or any SAF provider such as an SD card or cloud drive); keeps the newest 5 backups, runs only when the battery isn't low, and is toggleable in Settings (off by default).
 *   **Spreadsheet Export**: Export all data as sheets of a single .xlsx workbook (Items, Usages, Purchases, Maintenances, Reminders, Checklists and Checklist Items) — the Items sheet now includes a low stock alert threshold column; requires Android 8.0 (API 26)+, the export button is hidden on older devices.
@@ -65,7 +65,7 @@ The codebase is split into feature-centric modules to enforce boundaries:
 |--------|---------|
 | `:app` | Main entry point containing MainActivity, DI setup, navigation routing, and app-level commands for Item CRUD, duplicate, backup/restore, XLSX, and PDF report export operations, the dashboard overview card (DashboardCmd, InventoryStatsCalculator), and the daily inventory alert digest (InventoryAlertScheduler, AlertDigestWorker), automatic scheduled backup (AutoBackupScheduler, AutoBackupWorker, AutoBackupFileUtil) |
 | `:base` | Shared utilities, entities (Item, ItemImage, ItemTag), common DAOs, base provider modules, Rx utilities, logging infrastructure, Room migrations (DbMigration), shared UI components (AppBar, ImageSV, SelectionPage), and the per-module contributor contract (ModuleContributorRegistry in base.contributor) |
-| `:barcode` | Barcode scanning functionality using the camera (Camera1 API) with ZXing barcode decoding, with ScanBarcodePage and ScanBarcodePreview components |
+| `:barcode` | Barcode scanning functionality using the camera (Camera1 API) with ZXing barcode decoding, with ScanBarcodePage and ScanBarcodePreview components (flash toggle when supported, vibration feedback on successful scan) |
 | `:item-usage` | Item usage tracking feature with entities (ItemUsage, ItemUsageImage), commands, DAO, and UI pages (ItemUsagesPage, ItemUsageDetailPage) |
 | `:item-purchase` | Item purchase tracking feature with entities (ItemPurchase, ItemPurchaseImage), commands, DAO, event handler for cascade delete, and UI pages (ItemPurchasesPage, ItemPurchaseDetailPage) |
 | `:item-maintenance` | Item maintenance tracking with entities (ItemMaintenance, ItemMaintenanceImage), commands, DAO, and UI pages (ItemMaintenancesPage, ItemMaintenanceDetailPage) |
@@ -85,7 +85,7 @@ Instead of a monolithic database, the app uses **Multiple Room Databases**, one 
 | `ItemPurchaseDatabase` | item-purchase | ItemPurchase, ItemPurchaseImage |
 | `ItemReminderDatabase` | item-reminder | ItemReminder |
 
-This ensures that modules remain decoupled and can be maintained or extracted independently. Each database has its own DAO registered separately to decouple from the database instance. Schemas are exported per module (`schemas/` directories) and versioned with explicit Room migrations registered in each database's provider module: `AppDatabase` is at version 2 (`DbMigration.MIGRATION_1_2` adds the `item.min_amount` low stock threshold column) and `ItemUsageDatabase` is at version 2 (adds `usage_date_time`).
+This ensures that modules remain decoupled and can be maintained or extracted independently. Each database has its own DAO registered separately to decouple from the database instance. Schemas are exported per module (`schemas/` directories) and versioned with explicit Room migrations registered in each database's provider module: `AppDatabase` is at version 4 (`DbMigration.MIGRATION_1_2` adds the `item.min_amount` low stock threshold column, `MIGRATION_2_3` adds the `item.archived` column, `MIGRATION_3_4` adds an index on `item.barcode`) and `ItemUsageDatabase` is at version 2 (adds `usage_date_time`).
 
 ### Architectural Patterns
 

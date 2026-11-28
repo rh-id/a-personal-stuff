@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_access_camera">Impussibel d\'acceder a la camera</string>
+    <string name="cd_back">Enavos</string>
+    <string name="cd_toggle_flash">Comutar il flash</string>
 </resources>

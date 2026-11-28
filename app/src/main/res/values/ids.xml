@@ -2,4 +2,15 @@
 <resources>
     <item name="text_barcode" type="id" />
     <item name="text_name" type="id" />
+    <item name="menu_item_stock_movements" type="id" />
+    <item name="menu_item_usage_list" type="id" />
+    <item name="menu_item_purchase_list" type="id" />
+    <item name="menu_item_maintenance_list" type="id" />
+    <item name="menu_item_reminder_list" type="id" />
+    <item name="menu_item_lending_list" type="id" />
+    <item name="menu_item_add_to_checklist" type="id" />
+    <item name="menu_item_duplicate" type="id" />
+    <item name="menu_item_open_off" type="id" />
+    <item name="menu_item_archive" type="id" />
+    <item name="menu_item_delete" type="id" />
 </resources>
