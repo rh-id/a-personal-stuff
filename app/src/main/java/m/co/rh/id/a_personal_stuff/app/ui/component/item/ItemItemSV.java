@@ -638,7 +638,13 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         itemsList.add(context.getString(m.co.rh.id.a_personal_stuff.item_checklist.R.string.title_add_to_checklist));
         itemsList.add(context.getString(R.string.title_duplicate));
         if (hasBarcode) {
+            // LOCKSTEP: these rows map positionally onto the actionIdsList
+            // below — the two lists must stay in identical order or clicks
+            // silently misroute (MoreActionAdapter.actionIndexForPosition).
             itemsList.add(context.getString(R.string.open_in_open_food_facts));
+            itemsList.add(context.getString(R.string.open_in_open_beauty_facts));
+            itemsList.add(context.getString(R.string.open_in_open_products_facts));
+            itemsList.add(context.getString(R.string.open_in_open_pet_facts));
         }
         itemsList.add(DIVIDER);
         itemsList.add(context.getString(R.string.title_archive));
@@ -653,7 +659,11 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         actionIdsList.add(R.id.menu_item_add_to_checklist);
         actionIdsList.add(R.id.menu_item_duplicate);
         if (hasBarcode) {
+            // LOCKSTEP with the labels list above — identical order required.
             actionIdsList.add(R.id.menu_item_open_off);
+            actionIdsList.add(R.id.menu_item_open_obf);
+            actionIdsList.add(R.id.menu_item_open_products_facts);
+            actionIdsList.add(R.id.menu_item_open_pet_facts);
         }
         actionIdsList.add(R.id.menu_item_archive);
         actionIdsList.add(R.id.menu_item_delete);
@@ -772,6 +782,42 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
             ItemState itemState = mItemState.getValue();
             if (itemState != null) {
                 String url = UiUtils.buildOpenFoodFactsUrl(itemState.getItemBarcode());
+                if (url != null) {
+                    // context is the anchor's context (passed from the popup's
+                    // click listener) — the same activity hosting this card
+                    UiUtils.openWebUrl(context, TAG, url,
+                            context.getString(m.co.rh.id.a_personal_stuff.base.
+                                    R.string.error_no_app_to_open_link));
+                }
+            }
+        } else if (id == R.id.menu_item_open_obf) {
+            ItemState itemState = mItemState.getValue();
+            if (itemState != null) {
+                String url = UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_BEAUTY_FACTS, itemState.getItemBarcode());
+                if (url != null) {
+                    // context is the anchor's context (passed from the popup's
+                    // click listener) — the same activity hosting this card
+                    UiUtils.openWebUrl(context, TAG, url,
+                            context.getString(m.co.rh.id.a_personal_stuff.base.
+                                    R.string.error_no_app_to_open_link));
+                }
+            }
+        } else if (id == R.id.menu_item_open_products_facts) {
+            ItemState itemState = mItemState.getValue();
+            if (itemState != null) {
+                String url = UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PRODUCTS_FACTS, itemState.getItemBarcode());
+                if (url != null) {
+                    // context is the anchor's context (passed from the popup's
+                    // click listener) — the same activity hosting this card
+                    UiUtils.openWebUrl(context, TAG, url,
+                            context.getString(m.co.rh.id.a_personal_stuff.base.
+                                    R.string.error_no_app_to_open_link));
+                }
+            }
+        } else if (id == R.id.menu_item_open_pet_facts) {
+            ItemState itemState = mItemState.getValue();
+            if (itemState != null) {
+                String url = UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PET_FOOD_FACTS, itemState.getItemBarcode());
                 if (url != null) {
                     // context is the anchor's context (passed from the popup's
                     // click listener) — the same activity hosting this card

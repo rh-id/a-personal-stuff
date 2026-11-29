@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Preemplenir l\'object?</string>
     <string name="confirm_prefill_item_">L\'object \'%s\' ha quest code da stgalin. Preemplenir las datas?</string>
     <string name="open_in_open_food_facts">Avrir en Open Food Facts</string>
+    <string name="open_in_open_beauty_facts">Avrir en Open Beauty Facts</string>
+    <string name="open_in_open_products_facts">Avrir en Open Products Facts</string>
+    <string name="open_in_open_pet_facts">Avrir en Open Pet Food Facts</string>
+    <string name="open_product_online">Contemplar il product online</string>
 </resources>

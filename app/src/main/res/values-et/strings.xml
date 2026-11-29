@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Eeltäita ese?</string>
     <string name="confirm_prefill_item_">Ese \'%s\' on selle triipkoodiga. Eeltäita andmed?</string>
     <string name="open_in_open_food_facts">Ava Open Food Facts</string>
+    <string name="open_in_open_beauty_facts">Ava Open Beauty Facts</string>
+    <string name="open_in_open_products_facts">Ava Open Products Facts</string>
+    <string name="open_in_open_pet_facts">Ava Open Pet Food Facts</string>
+    <string name="open_product_online">Vaata toodet veebis</string>
 </resources>

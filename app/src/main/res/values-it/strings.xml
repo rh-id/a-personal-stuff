@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Precompila l\'elemento?</string>
     <string name="confirm_prefill_item_">L\'elemento \'%s\' ha questo codice a barre. Precompilare i dati?</string>
     <string name="open_in_open_food_facts">Apri in Open Food Facts</string>
+    <string name="open_in_open_beauty_facts">Apri in Open Beauty Facts</string>
+    <string name="open_in_open_products_facts">Apri in Open Products Facts</string>
+    <string name="open_in_open_pet_facts">Apri in Open Pet Food Facts</string>
+    <string name="open_product_online">Visualizza il prodotto online</string>
 </resources>

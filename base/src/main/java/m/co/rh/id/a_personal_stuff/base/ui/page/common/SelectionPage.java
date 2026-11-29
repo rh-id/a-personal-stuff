@@ -1,14 +1,15 @@
 package m.co.rh.id.a_personal_stuff.base.ui.page.common;
 
 import android.app.Activity;
+import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.ScrollView;
 
 import androidx.appcompat.widget.LinearLayoutCompat;
 
-import com.google.android.material.radiobutton.MaterialRadioButton;
+import com.google.android.material.textview.MaterialTextView;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -46,15 +47,24 @@ public class SelectionPage extends StatefulViewDialog<Activity> {
         if (args != null) {
             if (args.selectionStringKey != null && !args.selectionStringKey.isEmpty()) {
                 int size = args.selectionStringKey.size();
+                float density = activity.getResources().getDisplayMetrics().density;
                 for (int i = 0; i < size; i++) {
                     final Integer popResult = i;
-                    CompoundButton selectionButton = new MaterialRadioButton(activity);
-                    selectionButton.setText(args.selectionStringKey.get(i));
-                    selectionButton.setOnClickListener(view -> mNavigator.pop(popResult));
+                    MaterialTextView selectionRow = new MaterialTextView(activity);
+                    selectionRow.setText(args.selectionStringKey.get(i));
+                    // plain list row: comfortable touch target with an
+                    // overflow-menu look (radio circle dropped)
+                    selectionRow.setMinimumHeight((int) (48 * density));
+                    selectionRow.setPadding((int) (24 * density), (int) (12 * density),
+                            (int) (24 * density), (int) (12 * density));
+                    selectionRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                    selectionRow.setOnClickListener(view -> mNavigator.pop(popResult));
                     if (args.selectedIndex != null && args.selectedIndex == i) {
-                        selectionButton.setChecked(true);
+                        // pre-selection without a radio circle: bold marks
+                        // the current choice (e.g. the active sort order)
+                        selectionRow.setTypeface(selectionRow.getTypeface(), Typeface.BOLD);
                     }
-                    linearLayout.addView(selectionButton);
+                    linearLayout.addView(selectionRow);
                 }
             }
         }

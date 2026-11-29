@@ -19,6 +19,14 @@ import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.alogger.ILogger;
 
 public class UiUtils {
+    // Hosts of the Open* Facts sibling databases. Product-page links are
+    // opened in the browser via ACTION_VIEW — the app itself does no
+    // networking (keeps its zero-permission identity).
+    public static final String HOST_OPEN_FOOD_FACTS = "world.openfoodfacts.org";
+    public static final String HOST_OPEN_BEAUTY_FACTS = "world.openbeautyfacts.org";
+    public static final String HOST_OPEN_PRODUCTS_FACTS = "world.openproductsfacts.org";
+    public static final String HOST_OPEN_PET_FOOD_FACTS = "world.openpetfoodfacts.org";
+
     public static void shareFile(Context context, File file, String chooserMessage) {
         shareFile(context, file, chooserMessage, "*/*");
     }
@@ -68,6 +76,17 @@ public class UiUtils {
      * The barcode is trimmed and URI-encoded before being appended.
      */
     public static String buildOpenFoodFactsUrl(String barcode) {
+        return buildOpenFactsUrl(HOST_OPEN_FOOD_FACTS, barcode);
+    }
+
+    /**
+     * Builds the product page URL for the given barcode on the Open* Facts
+     * sibling database running on the given host (Open Food / Beauty /
+     * Products / Pet Food Facts).
+     * Returns null when the barcode is null/blank (nothing to open).
+     * The barcode is trimmed and URI-encoded before being appended.
+     */
+    public static String buildOpenFactsUrl(String host, String barcode) {
         if (barcode == null) {
             return null;
         }
@@ -75,7 +94,7 @@ public class UiUtils {
         if (trimmedBarcode.isEmpty()) {
             return null;
         }
-        return "https://world.openfoodfacts.org/product/" + Uri.encode(trimmedBarcode);
+        return "https://" + host + "/product/" + Uri.encode(trimmedBarcode);
     }
 
     public static Activity getActivity(View view) {

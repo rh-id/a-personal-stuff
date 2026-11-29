@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Artikel vorbelegen?</string>
     <string name="confirm_prefill_item_">Artikel \'%s\' hat diesen Barcode. Daten vorbelegen?</string>
     <string name="open_in_open_food_facts">In Open Food Facts öffnen</string>
+    <string name="open_in_open_beauty_facts">In Open Beauty Facts öffnen</string>
+    <string name="open_in_open_products_facts">In Open Products Facts öffnen</string>
+    <string name="open_in_open_pet_facts">In Open Pet Food Facts öffnen</string>
+    <string name="open_product_online">Produkt online ansehen</string>
 </resources>

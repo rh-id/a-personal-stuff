@@ -177,6 +177,21 @@
                     app:icon="@drawable/ic_scanner_black" />
             </LinearLayout>
 
+            <!-- full-width row below the barcode field: only shown when the
+                 form carries a barcode (visibility toggled in ItemDetailPage) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_open_facts"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="@dimen/text_margin"
+                android:minWidth="0dp"
+                android:text="@string/open_product_online"
+                android:visibility="gone"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/container_barcode" />
+
             <LinearLayout
                 android:id="@+id/container_expired_date_time"
                 android:layout_width="match_parent"
@@ -185,7 +200,7 @@
                 android:orientation="horizontal"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/container_barcode">
+                app:layout_constraintTop_toBottomOf="@id/button_open_facts">
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/form_expired_date_time"

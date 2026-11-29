@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Fylla út hlut fyrirfram?</string>
     <string name="confirm_prefill_item_">Hlutur \'%s\' hefur þetta strikamerki. Fylla út gögnin fyrirfram?</string>
     <string name="open_in_open_food_facts">Opna í Open Food Facts</string>
+    <string name="open_in_open_beauty_facts">Opna í Open Beauty Facts</string>
+    <string name="open_in_open_products_facts">Opna í Open Products Facts</string>
+    <string name="open_in_open_pet_facts">Opna í Open Pet Food Facts</string>
+    <string name="open_product_online">Skoða vöru á netinu</string>
 </resources>

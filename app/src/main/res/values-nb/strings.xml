@@ -213,4 +213,8 @@
     <string name="title_prefill_item">Forhåndsutfyll gjenstanden?</string>
     <string name="confirm_prefill_item_">Gjenstanden \'%s\' har denne strekkoden. Forhåndsutfylle dataene?</string>
     <string name="open_in_open_food_facts">Åpne i Open Food Facts</string>
+    <string name="open_in_open_beauty_facts">Åpne i Open Beauty Facts</string>
+    <string name="open_in_open_products_facts">Åpne i Open Products Facts</string>
+    <string name="open_in_open_pet_facts">Åpne i Open Pet Food Facts</string>
+    <string name="open_product_online">Se produktet på nettet</string>
 </resources>

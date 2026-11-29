@@ -11,6 +11,11 @@
     <item name="menu_item_add_to_checklist" type="id" />
     <item name="menu_item_duplicate" type="id" />
     <item name="menu_item_open_off" type="id" />
+    <!-- sibling Open* Facts product-page links:
+         Open Beauty Facts / Open Products Facts / Open Pet Food Facts -->
+    <item name="menu_item_open_obf" type="id" />
+    <item name="menu_item_open_products_facts" type="id" />
+    <item name="menu_item_open_pet_facts" type="id" />
     <item name="menu_item_archive" type="id" />
     <item name="menu_item_delete" type="id" />
 </resources>

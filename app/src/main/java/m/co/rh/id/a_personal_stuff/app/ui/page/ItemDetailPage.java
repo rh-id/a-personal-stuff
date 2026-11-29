@@ -54,6 +54,7 @@ import m.co.rh.id.a_personal_stuff.app.provider.command.UpdateItemCmd;
 import m.co.rh.id.a_personal_stuff.app.ui.component.adapter.ItemSuggestionAdapter;
 import m.co.rh.id.a_personal_stuff.app.ui.component.adapter.SuggestionAdapter;
 import m.co.rh.id.a_personal_stuff.barcode.ui.NavBarcodeConfig;
+import m.co.rh.id.a_personal_stuff.base.constants.Routes;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
@@ -63,6 +64,8 @@ import m.co.rh.id.a_personal_stuff.base.provider.component.ItemFileHelper;
 import m.co.rh.id.a_personal_stuff.base.rx.RxDisposer;
 import m.co.rh.id.a_personal_stuff.base.ui.component.AppBarSV;
 import m.co.rh.id.a_personal_stuff.base.ui.page.common.ImageSV;
+import m.co.rh.id.a_personal_stuff.base.ui.page.common.SelectionPage;
+import m.co.rh.id.a_personal_stuff.base.util.UiUtils;
 import m.co.rh.id.alogger.ILogger;
 import m.co.rh.id.anavigator.NavRoute;
 import m.co.rh.id.anavigator.StatefulView;
@@ -70,14 +73,29 @@ import m.co.rh.id.anavigator.annotation.NavInject;
 import m.co.rh.id.anavigator.component.INavigator;
 import m.co.rh.id.anavigator.component.NavOnActivityResult;
 import m.co.rh.id.anavigator.component.NavOnRequestPermissionResult;
+import m.co.rh.id.anavigator.component.NavPopCallback;
 import m.co.rh.id.anavigator.component.RequireComponent;
 import m.co.rh.id.anavigator.component.RequireNavRoute;
 import m.co.rh.id.anavigator.extension.dialog.ui.NavExtDialogConfig;
 import m.co.rh.id.aprovider.Provider;
 
-public class ItemDetailPage extends StatefulView<Activity> implements RequireNavRoute, RequireComponent<Provider>, NavOnActivityResult<Activity>, NavOnRequestPermissionResult<Activity>, View.OnClickListener, Toolbar.OnMenuItemClickListener {
+public class ItemDetailPage extends StatefulView<Activity> implements RequireNavRoute, RequireComponent<Provider>, NavOnActivityResult<Activity>, NavOnRequestPermissionResult<Activity>, NavPopCallback<Activity>, View.OnClickListener, Toolbar.OnMenuItemClickListener {
 
     private static final String TAG = ItemDetailPage.class.getName();
+
+    // LOCKSTEP pair: label i opens the product page on OPEN_FACTS_HOSTS[i] —
+    // keep both arrays in the same Food, Beauty, Products, Pet Food order
+    // (SelectionPage pops the picked position, which indexes these arrays).
+    private static final int[] OPEN_FACTS_LABEL_IDS = {
+            R.string.open_in_open_food_facts,
+            R.string.open_in_open_beauty_facts,
+            R.string.open_in_open_products_facts,
+            R.string.open_in_open_pet_facts};
+    private static final String[] OPEN_FACTS_HOSTS = {
+            UiUtils.HOST_OPEN_FOOD_FACTS,
+            UiUtils.HOST_OPEN_BEAUTY_FACTS,
+            UiUtils.HOST_OPEN_PRODUCTS_FACTS,
+            UiUtils.HOST_OPEN_PET_FOOD_FACTS};
 
     @NavInject
     private transient INavigator mNavigator;
@@ -114,6 +132,9 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
     private transient TextWatcher mBarcodeTextWatcher;
     private transient Function<String, Collection<Item>> mBarcodeSuggestionQuery;
     private transient Function<String, Collection<String>> mTagSuggestionQuery;
+    // Kept as a field so the barcode text watcher can toggle the button's
+    // visibility outside createView; nulled in dispose like mInputMinAmount.
+    private transient Button mButtonOpenFacts;
 
     public ItemDetailPage() {
         mAppBarSV = new AppBarSV(R.menu.page_item_detail);
@@ -287,6 +308,7 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
             public void afterTextChanged(Editable editable) {
                 String s = editable.toString();
                 mItemState.setItemBarcode(s);
+                updateOpenFactsButtonVisibility();
             }
         };
         mBarcodeSuggestionQuery = s -> {
@@ -361,6 +383,11 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         amountMinus1.setOnClickListener(this);
         Button scanBarcode = rootLayout.findViewById(R.id.button_scan_barcode);
         scanBarcode.setOnClickListener(this);
+        mButtonOpenFacts = rootLayout.findViewById(R.id.button_open_facts);
+        mButtonOpenFacts.setOnClickListener(this);
+        // initial visibility for a restored/loaded barcode (further updates
+        // come from the barcode text watcher and scan results)
+        updateOpenFactsButtonVisibility();
         Button clearExpiredDateTimeButton = rootLayout.findViewById(R.id.button_clear_expired_date_time);
         clearExpiredDateTimeButton.setOnClickListener(this);
         Button addTagButton = rootLayout.findViewById(R.id.button_add_tag);
@@ -559,6 +586,7 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         mImageSV.dispose(activity);
         mImageSV = null;
         mInputMinAmount = null;
+        mButtonOpenFacts = null;
         if (mCompositeDisposable != null) {
             mCompositeDisposable.dispose();
             mCompositeDisposable = null;
@@ -583,8 +611,17 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
                 }
             }
         } else if (id == R.id.button_scan_barcode) {
-            mNavigator.push(mNavBarcodeConfig.route_scanBarcodePage(),
-                    (navigator, navRoute, activity, currentView) -> updateBarcodeResult(navRoute));
+            // `this` as NavPopCallback so the result handling survives process
+            // death (lambdas don't); dispatched by route in onPop
+            mNavigator.push(mNavBarcodeConfig.route_scanBarcodePage(), this);
+        } else if (id == R.id.button_open_facts) {
+            // SelectionPage takes string resource ids (it resolves them itself)
+            // and pops the picked position, which indexes OPEN_FACTS_HOSTS
+            List<Integer> labelIds = new ArrayList<>();
+            for (int labelId : OPEN_FACTS_LABEL_IDS) {
+                labelIds.add(labelId);
+            }
+            mNavigator.push(Routes.COMMON_SELECTION, SelectionPage.Args.with(null, labelIds), this);
         } else if (id == R.id.button_clear_expired_date_time) {
             mItemState.updateItemExpiredDateTime(null);
         } else if (id == R.id.button_add_tag) {
@@ -629,6 +666,7 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         if (barcode != null) {
             // null means the scanner was cancelled - keep the current barcode
             mItemState.updateBarcode(barcode);
+            updateOpenFactsButtonVisibility();
             // scan-to-prefill: a unique barcode match offers to copy that
             // item's plain fields into the form
             mRxDisposer.add("updateBarcodeResult",
@@ -645,6 +683,58 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
                                     offerPrefill(itemStates.get(0).getItem());
                                 }
                             }));
+        }
+    }
+
+    /**
+     * Restorable pop callback for the pushes that pass {@code this}: the
+     * barcode scanner page and the COMMON_SELECTION "open in" picker. Branches
+     * by result type / route name so each push resumes its own handling even
+     * after process death (inline lambdas would not survive it).
+     */
+    @Override
+    public void onPop(INavigator navigator, NavRoute navRoute, Activity activity, View currentView) {
+        Serializable result = navRoute.getRouteResult();
+        if (result instanceof Integer) {
+            // COMMON_SELECTION popped back the picked position
+            openFactsFromSelection((Integer) result, activity);
+        } else if (mNavBarcodeConfig.route_scanBarcodePage().equals(navRoute.getRouteName())) {
+            updateBarcodeResult(navRoute);
+        }
+    }
+
+    /**
+     * Opens the picked sibling database's product page for the current
+     * barcode. No-ops on an out-of-range index or a null/blank barcode.
+     */
+    private void openFactsFromSelection(int selectedIndex, Activity activity) {
+        if (selectedIndex < 0 || selectedIndex >= OPEN_FACTS_HOSTS.length) {
+            return;
+        }
+        String barcode = mItemState.getItemBarcode();
+        if (barcode == null || barcode.trim().isEmpty()) {
+            return;
+        }
+        String url = UiUtils.buildOpenFactsUrl(OPEN_FACTS_HOSTS[selectedIndex], barcode);
+        if (url != null) {
+            UiUtils.openWebUrl(activity, TAG, url,
+                    activity.getString(m.co.rh.id.a_personal_stuff.base.R.string.error_no_app_to_open_link));
+        }
+    }
+
+    /**
+     * Shows the "view product online" button only when the form carries a
+     * barcode to open (same blank test as the item card's overflow entry).
+     */
+    private void updateOpenFactsButtonVisibility() {
+        if (mButtonOpenFacts == null) {
+            return;
+        }
+        String barcode = mItemState.getItemBarcode();
+        if (barcode == null || barcode.trim().isEmpty()) {
+            mButtonOpenFacts.setVisibility(View.GONE);
+        } else {
+            mButtonOpenFacts.setVisibility(View.VISIBLE);
         }
     }
 

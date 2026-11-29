@@ -213,4 +213,8 @@
     <string name="title_prefill_item">预填条目？</string>
     <string name="confirm_prefill_item_">条目 \'%s\' 具有此条形码。是否预填其数据？</string>
     <string name="open_in_open_food_facts">在 Open Food Facts 中打开</string>
+    <string name="open_in_open_beauty_facts">在 Open Beauty Facts 中打开</string>
+    <string name="open_in_open_products_facts">在 Open Products Facts 中打开</string>
+    <string name="open_in_open_pet_facts">在 Open Pet Food Facts 中打开</string>
+    <string name="open_product_online">在线查看产品</string>
 </resources>

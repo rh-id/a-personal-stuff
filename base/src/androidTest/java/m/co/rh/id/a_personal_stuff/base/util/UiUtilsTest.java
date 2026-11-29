@@ -38,4 +38,38 @@ public class UiUtilsTest {
         assertNull(UiUtils.buildOpenFoodFactsUrl("   "));
         assertNull(UiUtils.buildOpenFoodFactsUrl("\t\n"));
     }
+
+    @Test
+    public void buildOpenFactsUrl_buildsUrlForEachSiblingHost() {
+        assertEquals("https://world.openfoodfacts.org/product/3017620422003",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_FOOD_FACTS, "3017620422003"));
+        assertEquals("https://world.openbeautyfacts.org/product/3017620422003",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_BEAUTY_FACTS, "3017620422003"));
+        assertEquals("https://world.openproductsfacts.org/product/3017620422003",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PRODUCTS_FACTS, "3017620422003"));
+        assertEquals("https://world.openpetfoodfacts.org/product/3017620422003",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PET_FOOD_FACTS, "3017620422003"));
+    }
+
+    @Test
+    public void buildOpenFoodFactsUrl_delegatesToHostVariant() {
+        assertEquals(
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_FOOD_FACTS, "3017620422003"),
+                UiUtils.buildOpenFoodFactsUrl("3017620422003"));
+    }
+
+    @Test
+    public void buildOpenFactsUrl_trimsAndEncodesBarcode() {
+        assertEquals("https://world.openbeautyfacts.org/product/12%2F34",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_BEAUTY_FACTS, " 12/34 "));
+        assertEquals("https://world.openproductsfacts.org/product/12%2034",
+                UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PRODUCTS_FACTS, "12 34"));
+    }
+
+    @Test
+    public void buildOpenFactsUrl_blankOrNullReturnsNull() {
+        assertNull(UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PET_FOOD_FACTS, null));
+        assertNull(UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PET_FOOD_FACTS, ""));
+        assertNull(UiUtils.buildOpenFactsUrl(UiUtils.HOST_OPEN_PET_FOOD_FACTS, "   "));
+    }
 }
