@@ -13,24 +13,39 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Clearable filter chip for filtered mode (single item); GONE in normal
-         all-items mode. A GONE chip collapses to a point right below the app
-         bar, leaving the content layout unchanged. -->
-    <com.google.android.material.chip.Chip
-        android:id="@+id/chip_filter_item"
-        style="@style/Widget.MaterialComponents.Chip.Entry"
-        android:layout_width="wrap_content"
+    <!-- Filter chips row: the clearable single-item/alert chip (filtered
+         mode) plus one dismissible entry chip per selected tag; GONE in
+         normal all-items mode. A GONE row collapses to a point right below
+         the app bar, leaving the content layout unchanged. -->
+    <HorizontalScrollView
+        android:id="@+id/scroll_filter_chips"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="4dp"
-        android:checkable="false"
+        android:scrollbars="none"
         android:visibility="gone"
-        app:closeIconVisible="true"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/container_app_bar"
-        tools:text="Milk" />
+        app:layout_constraintTop_toBottomOf="@id/container_app_bar">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
+            app:singleLine="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_filter_item"
+                style="@style/Widget.MaterialComponents.Chip.Entry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="false"
+                android:visibility="gone"
+                app:closeIconVisible="true"
+                tools:text="Milk" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
 
     <FrameLayout
         android:id="@+id/container_content"
@@ -39,5 +54,5 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/chip_filter_item" />
+        app:layout_constraintTop_toBottomOf="@id/scroll_filter_chips" />
 </androidx.constraintlayout.widget.ConstraintLayout>

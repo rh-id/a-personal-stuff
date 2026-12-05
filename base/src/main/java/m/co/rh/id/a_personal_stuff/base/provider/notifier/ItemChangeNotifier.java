@@ -7,6 +7,7 @@ import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.subjects.PublishSubject;
 import io.reactivex.rxjava3.subjects.Subject;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 
@@ -20,6 +21,9 @@ public class ItemChangeNotifier {
     private Subject<ItemImage> mAddedItemImageSubject;
     private Subject<ItemTag> mDeletedItemTagSubject;
     private Subject<ItemTag> mAddedItemTagSubject;
+    private Subject<ItemLocation> mAddedItemLocationSubject;
+    private Subject<ItemLocation> mUpdatedItemLocationSubject;
+    private Subject<ItemLocation> mDeletedItemLocationSubject;
 
     public ItemChangeNotifier() {
         mAddedSubject = PublishSubject.<ItemState>create().toSerialized();
@@ -31,6 +35,9 @@ public class ItemChangeNotifier {
         mAddedItemImageSubject = PublishSubject.<ItemImage>create().toSerialized();
         mDeletedItemTagSubject = PublishSubject.<ItemTag>create().toSerialized();
         mAddedItemTagSubject = PublishSubject.<ItemTag>create().toSerialized();
+        mAddedItemLocationSubject = PublishSubject.<ItemLocation>create().toSerialized();
+        mUpdatedItemLocationSubject = PublishSubject.<ItemLocation>create().toSerialized();
+        mDeletedItemLocationSubject = PublishSubject.<ItemLocation>create().toSerialized();
     }
 
     public void itemAdded(ItemState itemState) {
@@ -116,5 +123,39 @@ public class ItemChangeNotifier {
 
     public Flowable<ItemTag> getAddedItemTagFlow() {
         return Flowable.fromObservable(mAddedItemTagSubject, BackpressureStrategy.BUFFER);
+    }
+
+    public void itemLocationAdded(ItemLocation itemLocation) {
+        mAddedItemLocationSubject.onNext(itemLocation);
+    }
+
+    public Flowable<ItemLocation> getAddedItemLocationFlow() {
+        return Flowable.fromObservable(mAddedItemLocationSubject, BackpressureStrategy.BUFFER);
+    }
+
+    public void itemLocationUpdated(ItemLocation itemLocation) {
+        mUpdatedItemLocationSubject.onNext(itemLocation);
+    }
+
+    public Flowable<ItemLocation> getUpdatedItemLocationFlow() {
+        return Flowable.fromObservable(mUpdatedItemLocationSubject, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Carries the deleted location's PRE-DELETE snapshot (its id, name and
+     * old parentLocationId) so subscribers can remove the picker row. The
+     * item rows affected by the delete (promotion of child locations,
+     * unlocating the location's items) are signaled SEPARATELY through
+     * {@link #itemUpdated(ItemState)} broadcasts from
+     * {@code DeleteItemLocationCmd} - and NEVER on
+     * {@link #getDeletedItemFlow()}: that flow means "item + all module
+     * child data wiped" (see ArchiveItemCmd), which a location delete is not.
+     */
+    public void itemLocationDeleted(ItemLocation itemLocation) {
+        mDeletedItemLocationSubject.onNext(itemLocation);
+    }
+
+    public Flowable<ItemLocation> getDeletedItemLocationFlow() {
+        return Flowable.fromObservable(mDeletedItemLocationSubject, BackpressureStrategy.BUFFER);
     }
 }

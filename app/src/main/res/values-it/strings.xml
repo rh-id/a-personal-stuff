@@ -62,6 +62,7 @@
     <string name="expired_">Scaduto: %s</string>
     <string name="error_please_select_item">Errore, seleziona un elemento</string>
     <string name="title_sort">Ordina</string>
+    <string name="title_filter">Filtra</string>
     <string name="title_view_mode">Modalità di visualizzazione</string>
     <string name="title_view_mode_detailed">Passa alla vista dettagliata</string>
     <string name="title_view_mode_compact">Passa alla vista compatta</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Data aggiornamento decrescente</string>
     <string name="sort_by_created_date_time_asc">Data creazione crescente</string>
     <string name="sort_by_created_date_time_desc">Data creazione decrescente</string>
+    <string name="sort_by_tag_asc">Tag crescente</string>
+    <string name="sort_by_tag_desc">Tag decrescente</string>
     <string name="export_data">Esporta dati</string>
     <string name="import_data">Importa dati</string>
     <string name="share_backup_file">Condividi file di backup</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Scade: %1$s</string>
     <string name="report_created">Creato: %1$s</string>
+    <string name="report_location">Posizione: %1$s</string>
     <string name="report_photo_omitted">(foto omessa — limite di immagini raggiunto)</string>
     <string name="report_includes_archived">Include elementi archiviati</string>
     <string name="report_archived_suffix">archiviato</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Scorta bassa</string>
     <string name="dashboard_expired_label">Scaduti</string>
     <string name="dashboard_expiring_soon_label">In scadenza</string>
+    <string name="dashboard_locations_label">Posizioni</string>
     <string name="dashboard_low_stock_item_">%1$s (min %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Nessun promemoria in arrivo</string>
     <string name="dashboard_upcoming_reminders_">%1$d in arrivo</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Scadenza (%1$d)</string>
     <string name="filter_label_low_stock">Scorta bassa (%1$d)</string>
     <string name="filter_label_inventory_alerts">Avvisi inventario (%1$d)</string>
+    <string name="filter_label_locations">Posizioni (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filtra elementi</string>
+    <string name="select_all">Seleziona tutto</string>
+    <string name="clear">Cancella</string>
+    <string name="no_tags">Nessun tag</string>
+    <string name="filter_match_all_tags">Corrispondi a tutti i tag</string>
+    <string name="header_locations">Posizioni</string>
+    <string name="form_location">Posizione</string>
+    <string name="title_locations">Posizioni</string>
+    <string name="add_root_location">Aggiungi posizione principale</string>
+    <string name="add_sublocation">Aggiungi sottoposizione</string>
+    <string name="rename">Rinomina</string>
+    <string name="confirm_delete_location_">Eliminare %1$s? %2$d elemento/i diventeranno senza posizione e le sue sottoposizioni salgono di un livello.</string>
+    <string name="no_locations">Nessuna posizione</string>
+    <string name="no_location">Senza posizione</string>
+    <string name="success_adding_location">Posizione aggiunta</string>
+    <string name="success_deleting_location">Posizione eliminata</string>
+    <string name="success_updating_location">Posizione aggiornata</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Lista della spesa</string>

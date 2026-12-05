@@ -16,7 +16,7 @@ Modular Single-Activity Architecture. 9 Gradle modules (see `settings.gradle`):
 
 ## Database strategy
 Multiple Room databases, one per feature module (decoupled, independently extractable):
-- `AppDatabase` (base): AndroidNotification, Item, ItemImage, ItemTag — **version 2** (`DbMigration.MIGRATION_1_2` adds `item.min_amount` low-stock threshold)
+- `AppDatabase` (base): AndroidNotification, Item, ItemImage, ItemTag, ItemLocation — **version 5** (MIGRATION_1_2 min_amount, 2_3 archived, 3_4 barcode index, 4_5 item_location table + item.location_id; locations/rooms data layer, issue #19)
 - `ItemUsageDatabase` — **version 2** (adds `usage_date_time`)
 - `ItemMaintenanceDatabase`, `ItemChecklistDatabase`, `ItemPurchaseDatabase`, `ItemReminderDatabase` — one DB each
 - Schemas exported per module (`schemas/` dirs); explicit migrations registered in each DB's provider module

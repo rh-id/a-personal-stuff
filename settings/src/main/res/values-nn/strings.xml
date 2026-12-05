@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Sikkerheitskopimappe er vald</string>
     <string name="auto_backup_last_success">Siste sikkerheitskopi: %s</string>
     <string name="auto_backup_last_failure">Sikkerheitskopiering feila: %s</string>
+    <string name="manage_locations">Administrer plasseringar</string>
 </resources>

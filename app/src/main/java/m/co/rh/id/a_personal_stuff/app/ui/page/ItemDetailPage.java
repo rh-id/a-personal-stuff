@@ -20,6 +20,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.os.ConfigurationCompat;
 
 import com.google.android.material.chip.Chip;
+import com.google.android.material.textview.MaterialTextView;
 
 import java.io.File;
 import java.io.Serializable;
@@ -34,6 +35,7 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +44,7 @@ import java.util.function.Function;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 import m.co.rh.id.a_personal_stuff.R;
 import m.co.rh.id.a_personal_stuff.app.provider.command.DeleteItemImageCmd;
@@ -57,10 +60,12 @@ import m.co.rh.id.a_personal_stuff.barcode.ui.NavBarcodeConfig;
 import m.co.rh.id.a_personal_stuff.base.constants.Routes;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.IStatefulViewProvider;
 import m.co.rh.id.a_personal_stuff.base.provider.component.ItemFileHelper;
+import m.co.rh.id.a_personal_stuff.base.provider.notifier.ItemChangeNotifier;
 import m.co.rh.id.a_personal_stuff.base.rx.RxDisposer;
 import m.co.rh.id.a_personal_stuff.base.ui.component.AppBarSV;
 import m.co.rh.id.a_personal_stuff.base.ui.page.common.ImageSV;
@@ -118,9 +123,22 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
     private transient DeleteItemTagCmd mDeleteItemTagCmd;
     private transient NewItemTagCmd mNewItemTagCmd;
     private transient QueryItemCmd mQueryItemCmd;
+    private transient ItemChangeNotifier mItemChangeNotifier;
     private transient CompositeDisposable mCompositeDisposable;
 
     private ItemState mItemState;
+
+    // Kept as fields so the location row can be re-rendered/hidden from the
+    // rx subscriptions outside createView (like mInputMinAmount/mButtonOpenFacts).
+    private transient MaterialTextView mTextLocation;
+    private transient View mButtonClearLocation;
+    /**
+     * The id→breadcrumb map behind the location row, fetched in
+     * provideComponent (NOT initState: initState is skipped on a
+     * process-death restore, provideComponent always re-runs) and refreshed
+     * on the location change flows below.
+     */
+    private transient Map<Long, String> mLocationPaths;
 
     private DateFormat mDateFormat;
     private transient EditText mInputMinAmount;
@@ -168,7 +186,34 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         mDeleteItemTagCmd = mSvProvider.get(DeleteItemTagCmd.class);
         mNewItemTagCmd = mSvProvider.get(NewItemTagCmd.class);
         mQueryItemCmd = mSvProvider.get(QueryItemCmd.class);
+        mItemChangeNotifier = mSvProvider.get(ItemChangeNotifier.class);
         mCompositeDisposable = new CompositeDisposable();
+        // id→breadcrumb map for the location row: one fetch here, refreshed
+        // whenever any location changes (a rename/re-parent/delete of ANY
+        // location can change the path this row renders). NO itemAdded
+        // refetch on purpose: stale-after-import-while-open is accepted (the
+        // transient page re-fetches on open; the next location flow heals it).
+        mRxDisposer.add("provideComponent_findLocationPaths",
+                mQueryItemCmd.findLocationPaths()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(locationPaths -> {
+                            mLocationPaths = locationPaths;
+                            updateLocationRow();
+                        }));
+        mRxDisposer.add("provideComponent_onItemLocationChanged",
+                Flowable.mergeArray(
+                                mItemChangeNotifier.getAddedItemLocationFlow(),
+                                mItemChangeNotifier.getUpdatedItemLocationFlow(),
+                                mItemChangeNotifier.getDeletedItemLocationFlow())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemLocation ->
+                                mRxDisposer.add("provideComponent_refetchLocationPaths",
+                                        mQueryItemCmd.findLocationPaths()
+                                                .observeOn(AndroidSchedulers.mainThread())
+                                                .subscribe(locationPaths -> {
+                                                    mLocationPaths = locationPaths;
+                                                    updateLocationRow();
+                                                }))));
         mNameTextWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i1, int i2) {
@@ -392,6 +437,13 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         clearExpiredDateTimeButton.setOnClickListener(this);
         Button addTagButton = rootLayout.findViewById(R.id.button_add_tag);
         addTagButton.setOnClickListener(this);
+        mTextLocation = rootLayout.findViewById(R.id.text_location);
+        mTextLocation.setOnClickListener(this);
+        mButtonClearLocation = rootLayout.findViewById(R.id.button_clear_location);
+        mButtonClearLocation.setOnClickListener(this);
+        // initial render for a restored form state; later renders come from
+        // the paths-map subscriptions and the picker result
+        updateLocationRow();
         ViewGroup containerImageComponent = rootLayout.findViewById(R.id.container_image_component);
         containerImageComponent.addView(mImageSV.buildView(activity, containerImageComponent));
         String title;
@@ -587,6 +639,8 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         mImageSV = null;
         mInputMinAmount = null;
         mButtonOpenFacts = null;
+        mTextLocation = null;
+        mButtonClearLocation = null;
         if (mCompositeDisposable != null) {
             mCompositeDisposable.dispose();
             mCompositeDisposable = null;
@@ -654,6 +708,16 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
                 }
 
             }
+        } else if (id == R.id.text_location) {
+            // open the picker pre-highlighted on the current location (both
+            // modes; the result handling survives process death via `this` -
+            // dispatched by result type in onPop)
+            ItemLocation currentLocation = mItemState.getItemLocation();
+            mNavigator.push(Routes.ITEM_LOCATION_PICKER_PAGE,
+                    LocationPickerPage.Args.pick(currentLocation == null
+                            ? null : currentLocation.id), this);
+        } else if (id == R.id.button_clear_location) {
+            applyPickedLocation(null);
         } else if (id == R.id.input_text_expired_date_time) {
             mNavigator.push(mNavExtDialogConfig.route_dateTimePickerDialog(),
                     mNavExtDialogConfig.args_dateTimePickerDialog(true, mItemState.getItemExpiredDateTime())
@@ -698,9 +762,87 @@ public class ItemDetailPage extends StatefulView<Activity> implements RequireNav
         if (result instanceof Integer) {
             // COMMON_SELECTION popped back the picked position
             openFactsFromSelection((Integer) result, activity);
+        } else if (result instanceof LocationPickerPage.Result) {
+            LocationPickerPage.Result locationResult = LocationPickerPage.Result.of(navRoute);
+            if (locationResult != null) {
+                applyPickedLocation(locationResult.getPicked());
+            }
         } else if (mNavBarcodeConfig.route_scanBarcodePage().equals(navRoute.getRouteName())) {
             updateBarcodeResult(navRoute);
         }
+    }
+
+    /**
+     * Applies the location picker's result (a picked location, or null =
+     * the "No location" row / clear button) to the form state. In update
+     * mode it persists IMMEDIATELY, mirroring the tag commands: location is
+     * a column ON the item row (item.location_id), so there is no dedicated
+     * child-row command - the same {@link UpdateItemCmd} the form's other
+     * item fields go through at save (mNewItemCmd IS the UpdateItemCmd
+     * instance in update mode) runs right away. New-item mode keeps the
+     * choice in mItemState for insertItem to carry (location_id is an item
+     * column).
+     * <p>
+     * Because that immediate persist writes the WHOLE row, it is gated by
+     * the same {@code valid()} check the save button uses: a location pick
+     * must not silently write an invalid mid-edit row (e.g. one whose name
+     * was cleared). When invalid, the pick still lands in the form state
+     * (it goes out with the next successful save) but the row write is
+     * skipped and the validation error is surfaced exactly like the save
+     * button does.
+     */
+    private void applyPickedLocation(ItemLocation itemLocation) {
+        mItemState.getItem().locationId = itemLocation == null ? null : itemLocation.id;
+        if (itemLocation != null) {
+            mItemState.setItemLocation(itemLocation);
+        } else {
+            mItemState.clearItemLocation();
+        }
+        updateLocationRow();
+        if (isUpdate()) {
+            if (!mNewItemCmd.valid(mItemState)) {
+                // same user-visible feedback as pressing save on an invalid
+                // form (valid() also refreshed the field error states)
+                mLogger.i(TAG, mNewItemCmd.getValidationError());
+                return;
+            }
+            Context context = mSvProvider.getContext();
+            mRxDisposer.add("applyPickedLocation_persist",
+                    mNewItemCmd.execute(mItemState).observeOn(AndroidSchedulers.mainThread())
+                            .subscribe((itemState, throwable) -> {
+                                if (throwable != null) {
+                                    Throwable cause = throwable.getCause();
+                                    if (cause == null) cause = throwable;
+                                    mLogger.e(TAG, cause.getMessage(), cause);
+                                } else {
+                                    mLogger.i(TAG, context.getString(R.string.success_updating_location));
+                                }
+                            }));
+        }
+    }
+
+    /**
+     * Re-renders the location row from the form state: the breadcrumb path
+     * (id→path map, falling back to the location's own name while the map
+     * has not loaded or lacks the entry) when a location is set, the
+     * form_location hint otherwise; the clear button only shows when there
+     * is something to clear.
+     */
+    private void updateLocationRow() {
+        if (mTextLocation == null || mButtonClearLocation == null) {
+            return;
+        }
+        ItemLocation itemLocation = mItemState == null ? null : mItemState.getItemLocation();
+        if (itemLocation == null || itemLocation.id == null) {
+            mTextLocation.setText(null);
+            mTextLocation.setHint(R.string.form_location);
+            mButtonClearLocation.setVisibility(View.GONE);
+            return;
+        }
+        String locationPath = mLocationPaths == null ? null : mLocationPaths.get(itemLocation.id);
+        mTextLocation.setText(locationPath != null ? locationPath : itemLocation.name);
+        mTextLocation.setHint(null);
+        mButtonClearLocation.setVisibility(View.VISIBLE);
     }
 
     /**

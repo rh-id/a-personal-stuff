@@ -291,6 +291,46 @@
                     android:animateLayoutChanges="true" />
             </LinearLayout>
 
+            <!-- Location row below the tags section: a clickable summary of
+                 the item's location (breadcrumb path from the picker). The
+                 text shows the path when set and the form_location hint
+                 otherwise; the clear button (visible only while a location is
+                 set) unsets it. State is driven from ItemDetailPage. -->
+            <LinearLayout
+                android:id="@+id/container_location"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="@dimen/text_margin"
+                android:orientation="horizontal"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/container_tag">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/text_location"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:drawableStart="@drawable/ic_place_black"
+                    android:drawablePadding="8dp"
+                    android:gravity="center_vertical"
+                    android:padding="12dp"
+                    app:drawableTint="@color/daynight_black_white" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_clear_location"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/text_margin"
+                    android:layout_marginEnd="@dimen/text_margin"
+                    android:minWidth="0dp"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_clear_black"
+                    app:iconTint="@color/red" />
+            </LinearLayout>
+
             <!--Image section-->
             <FrameLayout
                 android:id="@+id/container_image_component"
@@ -299,7 +339,7 @@
                 android:layout_marginTop="@dimen/text_margin"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/container_tag">
+                app:layout_constraintTop_toBottomOf="@id/container_location">
 
             </FrameLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>

@@ -3,6 +3,7 @@ package m.co.rh.id.a_personal_stuff.base.dao;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -21,12 +22,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.math.BigDecimal;
 
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao.QueryOrderBy;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
@@ -34,7 +37,7 @@ import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
 /**
  * Pins the exact returned ordering of every ItemDao sort-matrix entry
  * (all {@link QueryOrderBy} keys plus the null/default composite) across
- * the three query families, by comparing the DAO output against a
+ * the two query families, by comparing the DAO output against a
  * comparator-derived expected order. Runs against the CURRENT
  * implementation first as the baseline; must keep passing identically
  * after any equivalent refactor (e.g. the @RawQuery consolidation).
@@ -112,6 +115,20 @@ public class ItemDaoTest {
         mItemDao.insertItem(itemState);
     }
 
+    private void insertItemWithTags(Item item, List<String> tags) {
+        ItemState itemState = new ItemState();
+        itemState.updateItem(item);
+        List<ItemTag> itemTags = new ArrayList<>(tags.size());
+        for (String tag : tags) {
+            ItemTag itemTag = new ItemTag();
+            itemTag.tag = tag;
+            itemTag.createdDateTime = new Date(0L);
+            itemTags.add(itemTag);
+        }
+        itemState.updateItemTags(itemTags);
+        mItemDao.insertItem(itemState);
+    }
+
     private static Date date(int rank) {
         return new Date(BASE_MILLIS + rank * STEP_MILLIS);
     }
@@ -168,8 +185,8 @@ public class ItemDaoTest {
     }
 
     /**
-     * Asserts the exact expected order from all THREE families, plus the
-     * LIMIT respected in the WithLimit families (1 and 3). For explicit
+     * Asserts the exact expected order from BOTH families, plus the
+     * LIMIT respected in the WithLimit family (1). For explicit
      * keys every family applies the single-key ORDER BY, so exact order
      * is pinned.
      */
@@ -180,17 +197,11 @@ public class ItemDaoTest {
                 actualNames(mItemDao.findItemStateWithLimit(TRUNCATED_LIMIT, queryOrderBy)));
         assertEquals(expected,
                 actualNames(mItemDao.findItemStatesByIds(mItemIds, queryOrderBy)));
-        assertEquals(expected,
-                actualNames(mItemDao.findItemStateByIdsWithLimit(
-                        mItemIds, queryOrderBy, ITEM_COUNT + 10)));
-        assertEquals(expected.subList(0, TRUNCATED_LIMIT),
-                actualNames(mItemDao.findItemStateByIdsWithLimit(
-                        mItemIds, queryOrderBy, TRUNCATED_LIMIT)));
     }
 
     /**
      * Same as {@link #assertAllFamiliesOrder} but for the null/default key:
-     * families 1 and 3 apply the composite ORDER BY (exact order pinned),
+     * family 1 applies the composite ORDER BY (exact order pinned),
      * while family 2 ({@code findItemByIds}) had NO ORDER BY in the
      * pre-refactor baseline (unspecified order), so only membership is
      * pinned there; post-refactor it returns the composite order - the
@@ -201,12 +212,6 @@ public class ItemDaoTest {
                 actualNames(mItemDao.findItemStateWithLimit(ITEM_COUNT + 10, null)));
         assertSameNames(expected,
                 actualNames(mItemDao.findItemStatesByIds(mItemIds, null)));
-        assertEquals(expected,
-                actualNames(mItemDao.findItemStateByIdsWithLimit(
-                        mItemIds, null, ITEM_COUNT + 10)));
-        assertEquals(expected.subList(0, TRUNCATED_LIMIT),
-                actualNames(mItemDao.findItemStateByIdsWithLimit(
-                        mItemIds, null, TRUNCATED_LIMIT)));
     }
 
     private static void assertSameNames(List<String> expected, List<String> actual) {
@@ -302,14 +307,37 @@ public class ItemDaoTest {
         // had no ORDER BY here; post-refactor it returns the composite order)
         assertSameNames(names(tieItems),
                 actualNames(mItemDao.findItemStatesByIds(tieIds, null)));
-        // families restricted to tieIds: tie rows only, composite-sorted
-        List<Item> tieSorted = new ArrayList<>(tieItems);
-        tieSorted.sort(DEFAULT_COMPOSITE);
-        List<String> expectedTie = names(tieSorted);
-        assertEquals(expectedTie, actualNames(
-                mItemDao.findItemStateByIdsWithLimit(tieIds, null, allItems.size() + 10)));
-        assertEquals(expectedTie.subList(0, 3), actualNames(
-                mItemDao.findItemStateByIdsWithLimit(tieIds, null, 3)));
+    }
+
+    /**
+     * Pins the &gt;500 branch of the chunked ordered fetch: the GLOBAL
+     * order must come from the bind-free whole-table ORDER BY, not from
+     * the per-chunk fetches, so a 600-id set - spanning the 500/100
+     * chunk boundary - must return ONE exact globally-ordered sequence
+     * (list equality, not a set). Distinct created_date_time values make
+     * CREATED_DATE_TIME_ASC strictly total (no tie-group ambiguity), and
+     * the items are inserted in REVERSE created order so neither the
+     * rowid order nor the input id order can masquerade as the result.
+     */
+    @Test
+    public void findItemStatesByIdsChunkedPreservesGlobalOrderBeyondChunkSize() {
+        int itemCount = 600;
+        List<Long> bulkIds = new ArrayList<>(itemCount);
+        for (int i = itemCount - 1; i >= 0; i--) {
+            Item item = item("bulk-" + i, date(i), date(i), null);
+            insertItem(item);
+            bulkIds.add(item.id);
+        }
+
+        List<ItemState> itemStates = mItemDao.findItemStatesByIdsChunked(
+                bulkIds, QueryOrderBy.CREATED_DATE_TIME_ASC);
+
+        assertEquals(itemCount, itemStates.size());
+        List<String> expectedNames = new ArrayList<>(itemCount);
+        for (int i = 0; i < itemCount; i++) {
+            expectedNames.add("bulk-" + i);
+        }
+        assertEquals(expectedNames, actualNames(itemStates));
     }
 
     private static Item item(String name, Date created, Date updated, Date expired) {
@@ -320,6 +348,71 @@ public class ItemDaoTest {
         item.updatedDateTime = updated;
         item.expiredDateTime = expired;
         return item;
+    }
+
+    // tag-key query family tests (TAG_ASC / TAG_DESC sort matrix entries)
+
+    /**
+     * Pins the TAG_* orders: each item's key is its MIN(tag) via the
+     * correlated subquery, so a multi-tag item sorts by its alphabetically
+     * smallest tag, and the tagless rows (NULL key) sort first on ASC and
+     * last on DESC (SQLite NULL ordering). The ids family is asserted
+     * exactly (the four keys are distinct, so the single-key order is
+     * total); the full-table family asserts the relative order of these
+     * rows only - the default dataset's eight tagless rows share the NULL
+     * key, whose internal order is unspecified.
+     */
+    @Test
+    public void tagOrderBySortsByMinimumTagWithTaglessFirstOnAscLastOnDesc() {
+        Item tagless = item("no-tag", date(0), date(0), null);
+        Item appleOnly = item("apple-only", date(1), date(1), null);
+        Item bananaOnly = item("banana-only", date(2), date(2), null);
+        Item multiTag = item("multi-tag", date(3), date(3), null);
+        insertItemWithTags(tagless, new ArrayList<>());
+        insertItemWithTags(appleOnly, new ArrayList<>(Collections.singletonList("apple")));
+        insertItemWithTags(bananaOnly, new ArrayList<>(Collections.singletonList("banana")));
+        // MIN(zucchini, avocado) = avocado: the multi-tag row must sort by
+        // its smallest tag, not its first-inserted one
+        insertItemWithTags(multiTag, new ArrayList<>(Arrays.asList("zucchini", "avocado")));
+        List<Long> taggedIds = new ArrayList<>(Arrays.asList(
+                tagless.id, appleOnly.id, bananaOnly.id, multiTag.id));
+
+        List<String> ascNames = actualNames(mItemDao.findItemStatesByIds(
+                taggedIds, QueryOrderBy.TAG_ASC));
+        assertEquals(new ArrayList<>(Arrays.asList(
+                "no-tag", "apple-only", "multi-tag", "banana-only")), ascNames);
+
+        List<String> descNames = actualNames(mItemDao.findItemStatesByIds(
+                taggedIds, QueryOrderBy.TAG_DESC));
+        assertEquals(new ArrayList<>(Arrays.asList(
+                "banana-only", "multi-tag", "apple-only", "no-tag")), descNames);
+
+        // full-table family: same relative order (the ids-family order
+        // above) with the tagless default dataset rows around them (NULL
+        // key first on ASC, last on DESC)
+        List<String> fullAsc = actualNames(mItemDao.findItemStateWithLimit(
+                ITEM_COUNT + 10, QueryOrderBy.TAG_ASC));
+        List<String> taggedNamesAsc = new ArrayList<>(Arrays.asList(
+                "no-tag", "apple-only", "multi-tag", "banana-only"));
+        assertEquals(taggedNamesAsc, retainOrder(fullAsc, taggedNamesAsc));
+        List<String> fullDesc = actualNames(mItemDao.findItemStateWithLimit(
+                ITEM_COUNT + 10, QueryOrderBy.TAG_DESC));
+        List<String> taggedNamesDesc = new ArrayList<>(Arrays.asList(
+                "banana-only", "multi-tag", "apple-only", "no-tag"));
+        assertEquals(taggedNamesDesc, retainOrder(fullDesc, taggedNamesDesc));
+    }
+
+    /**
+     * The names of {@code subset} in the order they appear in {@code all}.
+     */
+    private static List<String> retainOrder(List<String> all, List<String> subset) {
+        List<String> retained = new ArrayList<>(subset.size());
+        for (String name : all) {
+            if (subset.contains(name)) {
+                retained.add(name);
+            }
+        }
+        return retained;
     }
 
     // archived-flag query family tests
@@ -497,6 +590,100 @@ public class ItemDaoTest {
         assertEquals("active", itemStates.get(1).getItemName());
     }
 
+    // tag filter query family tests
+
+    /**
+     * Pins the tag-filter id lookup: exact tag-name OR-union (an item
+     * carrying ANY selected tag is in), deduplicated (an item holding two
+     * selected tags appears once), and unknown tags match nothing.
+     */
+    @Test
+    public void findItemIdsByTagsUnionsAndDeduplicatesMatches() {
+        Item bothTags = item("both-tags", date(0), date(0), null);
+        insertItemWithTags(bothTags, new ArrayList<>(Arrays.asList("beans", "rice")));
+        Item riceOnly = item("rice-only", date(1), date(1), null);
+        insertItemWithTags(riceOnly, new ArrayList<>(Collections.singletonList("rice")));
+        insertItem(item("untagged", date(2), date(2), null));
+
+        // single tag: only the items carrying it (by exact name - LIKE has
+        // no role here); compared as a SET because the SELECT DISTINCT
+        // result carries no ordering guarantee
+        assertEquals(Collections.singleton(bothTags.id),
+                new HashSet<>(mItemDao.findItemIdsByTags(
+                        new ArrayList<>(Collections.singletonList("beans")))));
+
+        // OR-union over multiple tags; the two-tag item is in exactly once
+        // (size pins the dedup, the set pins the membership)
+        List<Long> unionIds = mItemDao.findItemIdsByTags(
+                new ArrayList<>(Arrays.asList("beans", "rice")));
+        assertEquals(2, unionIds.size());
+        assertEquals(new HashSet<>(Arrays.asList(bothTags.id, riceOnly.id)),
+                new HashSet<>(unionIds));
+
+        assertTrue(mItemDao.findItemIdsByTags(
+                new ArrayList<>(Collections.singletonList("nope"))).isEmpty());
+    }
+
+    /**
+     * The tag picker's listing: deduplicated across items and ordered
+     * case-insensitively (BINARY order would put "Banana" first).
+     */
+    @Test
+    public void findDistinctTagsDedupesAndOrdersCaseInsensitively() {
+        insertItemWithTags(item("a", date(0), date(0), null),
+                new ArrayList<>(Collections.singletonList("apple")));
+        insertItemWithTags(item("b", date(1), date(1), null),
+                new ArrayList<>(Collections.singletonList("apple")));
+        insertItemWithTags(item("c", date(2), date(2), null),
+                new ArrayList<>(Collections.singletonList("Banana")));
+        insertItemWithTags(item("d", date(3), date(3), null),
+                new ArrayList<>(Collections.singletonList("cherry")));
+
+        assertEquals(new ArrayList<>(Arrays.asList("apple", "Banana", "cherry")),
+                mItemDao.findDistinctTags());
+    }
+
+    // location-id deep-link query family tests (ItemDao side)
+
+    /**
+     * Pins the archive split of the location-id lookups: the sibling
+     * {@link ItemDao#findItemIdsByLocationIds(List)} stays
+     * archive-unfiltered (the location filter and search resolve it, and
+     * the archive boundary stays their post-filter), while the ACTIVE-ONLY
+     * variant must exclude the archived row - the dashboard locations row
+     * uses it as its deep-link producer, and its id set pins the active
+     * items list directly.
+     */
+    @Test
+    public void findActiveItemIdsByLocationIdsExcludesArchivedWhileSiblingIncludesThem() {
+        ItemLocationDao itemLocationDao = mAppDb.itemLocationDao();
+        ItemLocation garage = new ItemLocation();
+        garage.name = "Garage";
+        itemLocationDao.insertLocation(garage);
+        Item active = item("active-located", date(0), date(0), null);
+        active.locationId = garage.id;
+        insertItem(active);
+        Item archived = item("archived-located", date(1), date(1), null);
+        archived.locationId = garage.id;
+        insertItem(archived);
+        archiveItem(archived);
+        List<Long> locationIds = new ArrayList<>(Collections.singletonList(garage.id));
+
+        // sibling: deliberately archive-unfiltered (post-filter is the
+        // caller's contract)
+        assertEquals(new HashSet<>(Arrays.asList(active.id, archived.id)),
+                new HashSet<>(mItemDao.findItemIdsByLocationIds(locationIds)));
+        // active-only variant: the archived row must not leak into the
+        // deep-link set (one matching row, so the singleton list is exact)
+        assertEquals(Collections.singletonList(active.id),
+                mItemDao.findActiveItemIdsByLocationIds(locationIds));
+        // unknown ids and an empty input match nothing without reaching
+        // the chunked IN(...) (same empty-input safety as the sibling)
+        assertTrue(mItemDao.findActiveItemIdsByLocationIds(
+                new ArrayList<>(Collections.singletonList(987654321L))).isEmpty());
+        assertTrue(mItemDao.findActiveItemIdsByLocationIds(new ArrayList<>()).isEmpty());
+    }
+
     // static helper tests - moved from the JVM source set per owner decision
 
     @Test
@@ -512,7 +699,8 @@ public class ItemDaoTest {
         List<ItemTag> tags = new ArrayList<>(Collections.singletonList(
                 tag(21L, 2L, "pantry")));
 
-        List<ItemState> itemStates = ItemDao.assembleItemStates(items, images, tags);
+        List<ItemState> itemStates = ItemDao.assembleItemStates(items, images, tags,
+                new ArrayList<>());
 
         assertEquals(3, itemStates.size());
         // items-list order is preserved
@@ -535,6 +723,8 @@ public class ItemDaoTest {
         assertEquals(1, noodlesImages.size());
         assertEquals("noodles.jpg", noodlesImages.get(0).fileName);
         assertTrue(itemStates.get(2).getItemTags().isEmpty());
+        // no locations passed: every state stays locationless
+        assertNull(itemStates.get(0).getItemLocation());
     }
 
     @Test
@@ -542,7 +732,7 @@ public class ItemDaoTest {
         List<Item> items = new ArrayList<>(Collections.singletonList(item(1L, "Beans")));
 
         List<ItemState> itemStates = ItemDao.assembleItemStates(items,
-                new ArrayList<>(), new ArrayList<>());
+                new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 
         assertEquals(1, itemStates.size());
         assertEquals("Beans", itemStates.get(0).getItemName());
@@ -555,7 +745,7 @@ public class ItemDaoTest {
         List<ItemState> itemStates = ItemDao.assembleItemStates(
                 new ArrayList<>(),
                 new ArrayList<>(Collections.singletonList(image(10L, 1L, "orphan.jpg"))),
-                new ArrayList<>());
+                new ArrayList<>(), new ArrayList<>());
 
         assertTrue(itemStates.isEmpty());
     }
@@ -568,6 +758,126 @@ public class ItemDaoTest {
         item.createdDateTime = new Date(0L);
         item.updatedDateTime = new Date(0L);
         return item;
+    }
+
+    // location assembly tests (static helper + DB-level prepareItemState)
+
+    private static ItemLocation location(long id, String name, Long parentLocationId) {
+        ItemLocation itemLocation = new ItemLocation();
+        itemLocation.id = id;
+        itemLocation.name = name;
+        itemLocation.parentLocationId = parentLocationId;
+        itemLocation.createdDateTime = new Date(0L);
+        return itemLocation;
+    }
+
+    /**
+     * The location part of the assembly contract: a location attaches only
+     * to the item whose location_id references it, a dangling location_id
+     * (row gone) leaves the state locationless - the same tolerance as an
+     * empty image/tag list - and an empty/null locations input never breaks
+     * the assembly.
+     */
+    @Test
+    public void attachesLocationsOntoTheirItemsAndToleratesDanglingIds() {
+        // item 2 has no location, item 3 references a location that is not
+        // in the fetched list (dangling id)
+        List<Item> items = new ArrayList<>(Arrays.asList(
+                item(1L, "Beans"), item(2L, "Rice"), item(3L, "Noodles")));
+        items.get(0).locationId = 10L;
+        items.get(2).locationId = 99L;
+        List<ItemLocation> locations = new ArrayList<>(Collections.singletonList(
+                location(10L, "Garage", null)));
+
+        List<ItemState> itemStates = ItemDao.assembleItemStates(items,
+                new ArrayList<>(), new ArrayList<>(), locations);
+
+        assertEquals("Garage", itemStates.get(0).getItemLocation().name);
+        assertNull(itemStates.get(1).getItemLocation());
+        assertNull(itemStates.get(2).getItemLocation());
+
+        // empty AND null locations input must not break the assembly
+        List<ItemState> emptyLocationsStates = ItemDao.assembleItemStates(items,
+                new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        for (ItemState itemState : emptyLocationsStates) {
+            assertNull(itemState.getItemLocation());
+        }
+        List<ItemState> nullLocationsStates = ItemDao.assembleItemStates(items,
+                new ArrayList<>(), new ArrayList<>(), null);
+        for (ItemState itemState : nullLocationsStates) {
+            assertNull(itemState.getItemLocation());
+        }
+    }
+
+    /**
+     * DB-level: prepareItemState fetches each item's location in ONE batch
+     * across the whole (chunked) set - items with a location, without one
+     * and with a dangling location_id, coexisting in one result.
+     */
+    @Test
+    public void prepareItemStateAttachesLocationsAcrossChunkedItems() {
+        ItemLocationDao itemLocationDao = mAppDb.itemLocationDao();
+        ItemLocation garage = new ItemLocation();
+        garage.name = "Garage";
+        itemLocationDao.insertLocation(garage);
+        ItemLocation shelf = new ItemLocation();
+        shelf.name = "Shelf";
+        shelf.parentLocationId = garage.id;
+        itemLocationDao.insertLocation(shelf);
+
+        Item locatedGarage = item("located-garage", date(0), date(0), null);
+        locatedGarage.locationId = garage.id;
+        insertItem(locatedGarage);
+        Item locatedShelf = item("located-shelf", date(1), date(1), null);
+        locatedShelf.locationId = shelf.id;
+        insertItem(locatedShelf);
+        Item unlocated = item("unlocated", date(2), date(2), null);
+        insertItem(unlocated);
+        // references a location id that does not exist (deleted location)
+        Item dangling = item("dangling-location", date(3), date(3), null);
+        dangling.locationId = 987654321L;
+        insertItem(dangling);
+
+        List<Long> allIds = new ArrayList<>(Arrays.asList(
+                locatedGarage.id, locatedShelf.id, unlocated.id, dangling.id));
+        List<ItemState> itemStates = mItemDao.findItemStatesByIds(allIds);
+        assertEquals(4, itemStates.size());
+        // (the returned order is the default composite, not the ids input
+        // order - so the states are looked up by name below)
+
+        ItemState garageState = findStateByName(itemStates, "located-garage");
+        assertNotNull(garageState.getItemLocation());
+        assertEquals(garage.id, garageState.getItemLocation().id);
+        assertEquals("Garage", garageState.getItemLocation().name);
+        // the parent reference survives the assembly for tree rendering
+        assertNull(garageState.getItemLocation().parentLocationId);
+
+        ItemState shelfState = findStateByName(itemStates, "located-shelf");
+        assertNotNull(shelfState.getItemLocation());
+        assertEquals("Shelf", shelfState.getItemLocation().name);
+        assertEquals(garage.id, shelfState.getItemLocation().parentLocationId);
+
+        assertNull(findStateByName(itemStates, "unlocated").getItemLocation());
+        assertNull(findStateByName(itemStates, "dangling-location").getItemLocation());
+
+        // same attachment through the paged family
+        List<ItemState> pagedStates = mItemDao.findItemStateWithLimit(
+                ITEM_COUNT + 10, null);
+        ItemState pagedGarage = findStateByName(pagedStates, "located-garage");
+        assertNotNull(pagedGarage);
+        assertEquals("Garage", pagedGarage.getItemLocation().name);
+        ItemState pagedDangling = findStateByName(pagedStates, "dangling-location");
+        assertNotNull(pagedDangling);
+        assertNull(pagedDangling.getItemLocation());
+    }
+
+    private static ItemState findStateByName(List<ItemState> itemStates, String name) {
+        for (ItemState itemState : itemStates) {
+            if (name.equals(itemState.getItemName())) {
+                return itemState;
+            }
+        }
+        return null;
     }
 
     private static ItemImage image(long id, long itemId, String fileName) {

@@ -62,6 +62,7 @@
     <string name="expired_">Utløpt: %s</string>
     <string name="error_please_select_item">Feil, vennligst velg gjenstand</string>
     <string name="title_sort">Sorter</string>
+    <string name="title_filter">Filtrer</string>
     <string name="title_view_mode">Visningsmodus</string>
     <string name="title_view_mode_detailed">Bytt til detaljert visning</string>
     <string name="title_view_mode_compact">Bytt til kompakt visning</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Oppdatert dato og tid synkende</string>
     <string name="sort_by_created_date_time_asc">Opprettet dato og tid stigende</string>
     <string name="sort_by_created_date_time_desc">Opprettet dato og tid synkende</string>
+    <string name="sort_by_tag_asc">Merke stigende</string>
+    <string name="sort_by_tag_desc">Merke synkende</string>
     <string name="export_data">Eksporter data</string>
     <string name="import_data">Importer data</string>
     <string name="share_backup_file">Del sikkerhetskopi</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Utløper: %1$s</string>
     <string name="report_created">Opprettet: %1$s</string>
+    <string name="report_location">Plassering: %1$s</string>
     <string name="report_photo_omitted">(foto utelatt — bildergrense nådd)</string>
     <string name="report_includes_archived">Inkluderer arkiverte gjenstander</string>
     <string name="report_archived_suffix">arkivert</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Lavt lager</string>
     <string name="dashboard_expired_label">Utløpt</string>
     <string name="dashboard_expiring_soon_label">Utløper snart</string>
+    <string name="dashboard_locations_label">Plasseringer</string>
     <string name="dashboard_low_stock_item_">%1$s (min %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Ingen kommende påminnelser</string>
     <string name="dashboard_upcoming_reminders_">%1$d kommende</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Utløper (%1$d)</string>
     <string name="filter_label_low_stock">Lavt lager (%1$d)</string>
     <string name="filter_label_inventory_alerts">Beholdningsvarsler (%1$d)</string>
+    <string name="filter_label_locations">Plasseringer (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filtrer elementer</string>
+    <string name="select_all">Velg alle</string>
+    <string name="clear">Tøm</string>
+    <string name="no_tags">Ingen merker ennå</string>
+    <string name="filter_match_all_tags">Samsvare alle merker</string>
+    <string name="header_locations">Plasseringer</string>
+    <string name="form_location">Plassering</string>
+    <string name="title_locations">Plasseringer</string>
+    <string name="add_root_location">Legg til hovedplassering</string>
+    <string name="add_sublocation">Legg til underplassering</string>
+    <string name="rename">Gi nytt navn</string>
+    <string name="confirm_delete_location_">Slette %1$s? %2$d element(er) blir uten plassering og underplasseringene flyttes ett nivå opp.</string>
+    <string name="no_locations">Ingen plasseringer ennå</string>
+    <string name="no_location">Ingen plassering</string>
+    <string name="success_adding_location">Plassering lagt til</string>
+    <string name="success_deleting_location">Plassering slettet</string>
+    <string name="success_updating_location">Plassering oppdatert</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Handleliste</string>

@@ -32,6 +32,7 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
     private transient RxDisposer mRxDisposer;
     private SerialBehaviorSubject<String> mUpdateTitle;
     private SerialBehaviorSubject<MenuItemTitle> mUpdateMenuItemTitle;
+    private SerialBehaviorSubject<MenuItemVisibility> mUpdateMenuItemVisibility;
     private SerialBehaviorSubject<Integer> mMenuResId;
 
     public AppBarSV() {
@@ -41,6 +42,7 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
     public AppBarSV(Integer menuResId) {
         mUpdateTitle = new SerialBehaviorSubject<>();
         mUpdateMenuItemTitle = new SerialBehaviorSubject<>();
+        mUpdateMenuItemVisibility = new SerialBehaviorSubject<>();
         mMenuResId = new SerialBehaviorSubject<>();
         if (menuResId != null) {
             mMenuResId.onNext(menuResId);
@@ -78,6 +80,14 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
                             if (menuItemTitle != null) {
                                 mUpdateMenuItemTitle.onNext(menuItemTitle);
                             }
+                            // clear() also resets item visibility to the xml
+                            // default (visible), so re-apply the last queued
+                            // menu-item visibility.
+                            MenuItemVisibility menuItemVisibility =
+                                    mUpdateMenuItemVisibility.getValue();
+                            if (menuItemVisibility != null) {
+                                mUpdateMenuItemVisibility.onNext(menuItemVisibility);
+                            }
                         }));
         toolbar.setOnMenuItemClickListener(this);
         mRxDisposer.add("createView_updateTitle",
@@ -89,6 +99,15 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
                             MenuItem menuItem = toolbar.getMenu().findItem(menuItemTitle.menuItemId);
                             if (menuItem != null) {
                                 menuItem.setTitle(menuItemTitle.titleResId);
+                            }
+                        }));
+        mRxDisposer.add("createView_updateMenuItemVisibility",
+                mUpdateMenuItemVisibility.getSubject().observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(menuItemVisibility -> {
+                            MenuItem menuItem = toolbar.getMenu()
+                                    .findItem(menuItemVisibility.menuItemId);
+                            if (menuItem != null) {
+                                menuItem.setVisible(menuItemVisibility.visible);
                             }
                         }));
         return view;
@@ -155,6 +174,17 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
         mUpdateMenuItemTitle.onNext(new MenuItemTitle(menuItemId, titleResId));
     }
 
+    /**
+     * Show/hide a menu item after the menu is inflated (e.g. a page mode
+     * where an entry makes no sense). The value is queued like setTitle and
+     * applied when the view exists, and re-applied when the menu is
+     * re-inflated (like the queued title). No-op when the app bar has no
+     * menu.
+     */
+    public void setMenuItemVisible(int menuItemId, boolean visible) {
+        mUpdateMenuItemVisibility.onNext(new MenuItemVisibility(menuItemId, visible));
+    }
+
     private static class MenuItemTitle implements Serializable {
         final int menuItemId;
         final int titleResId;
@@ -162,6 +192,16 @@ public class AppBarSV extends StatefulView<Activity> implements RequireNavigator
         MenuItemTitle(int menuItemId, int titleResId) {
             this.menuItemId = menuItemId;
             this.titleResId = titleResId;
+        }
+    }
+
+    private static class MenuItemVisibility implements Serializable {
+        final int menuItemId;
+        final boolean visible;
+
+        MenuItemVisibility(int menuItemId, boolean visible) {
+            this.menuItemId = menuItemId;
+            this.visible = visible;
         }
     }
 }

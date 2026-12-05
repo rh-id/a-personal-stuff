@@ -13,17 +13,24 @@ import io.reactivex.rxjava3.core.BackpressureStrategy;
 import io.reactivex.rxjava3.core.Flowable;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 
 public class ItemState implements Serializable, Cloneable {
     private SerialBehaviorSubject<Item> mItem;
     private SerialBehaviorSubject<ArrayList<ItemImage>> mItemImages;
     private SerialBehaviorSubject<TreeSet<ItemTag>> mItemTags;
+    // nullable: an EMPTY subject (getValue() == null) means the item has no
+    // location, so the no-arg SerialBehaviorSubject ctor is used on purpose
+    // - BehaviorSubject rejects null values in onNext/createDefault, hence
+    // "no location" is expressed by never emitting instead of emitting null
+    private SerialBehaviorSubject<ItemLocation> mItemLocation;
 
     public ItemState() {
         mItem = new SerialBehaviorSubject<>(new Item());
         mItemImages = new SerialBehaviorSubject<>(new ArrayList<>());
         mItemTags = new SerialBehaviorSubject<>(new TreeSet<>());
+        mItemLocation = new SerialBehaviorSubject<>();
     }
 
     public void updateItem(Item item) {
@@ -114,6 +121,12 @@ public class ItemState implements Serializable, Cloneable {
         if (!itemTags.isEmpty()) {
             clone.updateItemTags(itemTags);
         }
+        ItemLocation itemLocation = mItemLocation.getValue();
+        if (itemLocation != null) {
+            // the SAME reference (like the tag/image elements above): the id
+            // must survive so a broadcast subscriber can identify the row
+            clone.setItemLocation(itemLocation);
+        }
         return clone;
     }
 
@@ -124,11 +137,17 @@ public class ItemState implements Serializable, Cloneable {
      * brand-new rows instead of colliding with the source rows (Room's
      * autoGenerate inserts a provided id as-is). The created/updated timestamps
       * are reset to now as well, so the new item is distinguishable from the
-      * source in lists that key on createdDateTime. Field values such as
+     * source in lists that key on createdDateTime. Field values such as
      * barcode, name, amount, minAmount, price, description and expiredDateTime
      * are copied as-is for the user to review and edit before saving. The
      * duplicate is always created ACTIVE (archived = false): a duplicate of
      * an archived item must re-enter the active list.
+     * <p>
+     * The location is deliberately KEPT (no id clearing): unlike tags/images,
+     * which become brand-new child rows, the location is not re-inserted -
+     * it is only referenced via item.location_id, and that column is copied
+     * as plain data exactly like price, so a duplicate sits in the same
+     * place as its source.
      */
     public ItemState cloneForDuplicate() {
         ItemState clone = new ItemState();
@@ -163,6 +182,11 @@ public class ItemState implements Serializable, Cloneable {
                 clonedTags.add(clonedTag);
             }
             clone.updateItemTags(clonedTags);
+        }
+        ItemLocation itemLocation = mItemLocation.getValue();
+        if (itemLocation != null) {
+            // kept as-is - see the javadoc above
+            clone.setItemLocation(itemLocation);
         }
         return clone;
     }
@@ -231,5 +255,39 @@ public class ItemState implements Serializable, Cloneable {
         TreeSet<ItemTag> itemTags = mItemTags.getValue();
         itemTags.add(itemTag);
         mItemTags.onNext(itemTags);
+    }
+
+    /**
+     * The item's location, null = the item has no location (empty subject).
+     */
+    public ItemLocation getItemLocation() {
+        return mItemLocation.getValue();
+    }
+
+    /**
+     * Emits only when a location is actually set (a BehaviorSubject
+     * rejects null, so "no location" stays an empty subject - see the
+     * field javadoc).
+     */
+    public Flowable<ItemLocation> getItemLocationFlow() {
+        return Flowable.fromObservable(mItemLocation.getSubject(), BackpressureStrategy.BUFFER);
+    }
+
+    public void setItemLocation(ItemLocation itemLocation) {
+        mItemLocation.onNext(itemLocation);
+    }
+
+    /**
+     * Clears the location: the item no longer references one. The subject
+     * cannot emit null (see the field javadoc), so "cleared" is expressed
+     * by swapping in a fresh empty subject - the same observable contract
+     * as "never emitted": getValue() returns null and new subscribers
+     * simply do not receive a location emission. Subscribers holding the
+     * OLD subject instance miss the clear event - acceptable while nothing
+     * subscribes to the location flow (the update broadcast that follows a
+     * form save replaces whole {@link ItemState}s anyway).
+     */
+    public void clearItemLocation() {
+        mItemLocation = new SerialBehaviorSubject<>();
     }
 }

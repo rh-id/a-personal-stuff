@@ -62,6 +62,7 @@
     <string name="expired_">Gildistími: %s</string>
     <string name="error_please_select_item">Villa, vinsamlega veldu hlut</string>
     <string name="title_sort">Raða</string>
+    <string name="title_filter">Sía</string>
     <string name="title_view_mode">Skoðunarhamur</string>
     <string name="title_view_mode_detailed">Skipta yfir í ítarlega skoðun</string>
     <string name="title_view_mode_compact">Skipta yfir í þjappaða skoðun</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Uppfærslutími lækkandi</string>
     <string name="sort_by_created_date_time_asc">Stofndagsetning hækkandi</string>
     <string name="sort_by_created_date_time_desc">Stofndagsetning lækkandi</string>
+    <string name="sort_by_tag_asc">Merki hækkandi</string>
+    <string name="sort_by_tag_desc">Merki lækkandi</string>
     <string name="export_data">Flytja út gögn</string>
     <string name="import_data">Flytja inn gögn</string>
     <string name="share_backup_file">Deila afriti</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Rennur út: %1$s</string>
     <string name="report_created">Búið til: %1$s</string>
+    <string name="report_location">Staðsetning: %1$s</string>
     <string name="report_photo_omitted">(ljósmynd sleppt — myndamörk náð)</string>
     <string name="report_includes_archived">Tekur geynda hluti með</string>
     <string name="report_archived_suffix">geymdur</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Lágar birgðir</string>
     <string name="dashboard_expired_label">Útrunnið</string>
     <string name="dashboard_expiring_soon_label">Rennur út fljótlega</string>
+    <string name="dashboard_locations_label">Staðsetningar</string>
     <string name="dashboard_low_stock_item_">%1$s (lágmark %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Engar væntanlegar áminningar</string>
     <string name="dashboard_upcoming_reminders_">%1$d væntanleg</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Rennur út (%1$d)</string>
     <string name="filter_label_low_stock">Lágar birgðir (%1$d)</string>
     <string name="filter_label_inventory_alerts">Birgðaviðvaranir (%1$d)</string>
+    <string name="filter_label_locations">Staðsetningar (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Sía hluti</string>
+    <string name="select_all">Velja allt</string>
+    <string name="clear">Hreinsa</string>
+    <string name="no_tags">Engin merki ennþá</string>
+    <string name="filter_match_all_tags">Passa öll merki</string>
+    <string name="header_locations">Staðsetningar</string>
+    <string name="form_location">Staðsetning</string>
+    <string name="title_locations">Staðsetningar</string>
+    <string name="add_root_location">Bæta við rótarstaðsetningu</string>
+    <string name="add_sublocation">Bæta við undirstaðsetningu</string>
+    <string name="rename">Endurnefna</string>
+    <string name="confirm_delete_location_">Eyða %1$s? %2$d hlutir verða án staðsetningar og undirstaðsetningarnar færast upp um eitt stig.</string>
+    <string name="no_locations">Engar staðsetningar ennþá</string>
+    <string name="no_location">Engin staðsetning</string>
+    <string name="success_adding_location">Staðsetning bætt við</string>
+    <string name="success_deleting_location">Staðsetning eytt</string>
+    <string name="success_updating_location">Staðsetning uppfærð</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Innkaupalisti</string>

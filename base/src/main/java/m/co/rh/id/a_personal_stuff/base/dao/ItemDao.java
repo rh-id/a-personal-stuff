@@ -15,12 +15,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
+import m.co.rh.id.a_personal_stuff.base.model.ItemLocationItemCount;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.room.converter.Converter;
 
@@ -42,6 +46,8 @@ public abstract class ItemDao {
         UPDATED_DATE_TIME_DESC,
         CREATED_DATE_TIME_ASC,
         CREATED_DATE_TIME_DESC,
+        TAG_ASC,
+        TAG_DESC,
     }
 
     @Transaction
@@ -115,18 +121,35 @@ public abstract class ItemDao {
             allItemImages.addAll(findItemImagesByItemIds(itemIdsChunk));
             allItemTags.addAll(findItemTagsByItemIds(itemIdsChunk));
         }
-        return assembleItemStates(items, allItemImages, allItemTags);
+        // one location lookup for the whole page: the distinct non-null
+        // locationIds of this chunk's items (locations are user-created, so
+        // the set is far below the bind cap and needs no chunking)
+        Set<Long> locationIdSet = new LinkedHashSet<>();
+        for (Item item : items) {
+            if (item.locationId != null) {
+                locationIdSet.add(item.locationId);
+            }
+        }
+        List<ItemLocation> allItemLocations = locationIdSet.isEmpty() ?
+                new ArrayList<>() :
+                findItemLocationsByLocationIds(new ArrayList<>(locationIdSet));
+        return assembleItemStates(items, allItemImages, allItemTags, allItemLocations);
     }
 
     /**
-     * Pure grouping/assembly of pre-fetched images and tags onto their items,
-     * preserving the items-list order and the per-item semantics: images/tags
-     * are only attached when that item's list is non-empty. Package-private
-     * static so it stays unit-testable without Room.
+     * Pure grouping/assembly of pre-fetched images, tags and locations onto
+     * their items, preserving the items-list order and the per-item
+     * semantics: images/tags are only attached when that item's list is
+     * non-empty and a location only when the item references one that is
+     * present in {@code locations} (a dangling location_id - the location
+     * row is gone - simply leaves the state locationless, same tolerance as
+     * an empty child list). Package-private static so it stays unit-testable
+     * without Room.
      */
     static List<ItemState> assembleItemStates(List<Item> items,
                                               List<ItemImage> images,
-                                              List<ItemTag> tags) {
+                                              List<ItemTag> tags,
+                                              List<ItemLocation> locations) {
         Map<Long, List<ItemImage>> imagesByItemId = new HashMap<>();
         for (ItemImage itemImage : images) {
             List<ItemImage> itemImages = imagesByItemId.get(itemImage.itemId);
@@ -145,6 +168,12 @@ public abstract class ItemDao {
             }
             itemTags.add(itemTag);
         }
+        Map<Long, ItemLocation> locationsById = new HashMap<>();
+        if (locations != null) {
+            for (ItemLocation itemLocation : locations) {
+                locationsById.put(itemLocation.id, itemLocation);
+            }
+        }
         List<ItemState> itemStates = new ArrayList<>(items.size());
         for (Item item : items) {
             ItemState itemState = new ItemState();
@@ -156,6 +185,12 @@ public abstract class ItemDao {
             List<ItemTag> itemTags = tagsByItemId.get(item.id);
             if (itemTags != null && !itemTags.isEmpty()) {
                 itemState.updateItemTags(itemTags);
+            }
+            if (item.locationId != null) {
+                ItemLocation itemLocation = locationsById.get(item.locationId);
+                if (itemLocation != null) {
+                    itemState.setItemLocation(itemLocation);
+                }
             }
             itemStates.add(itemState);
         }
@@ -202,6 +237,110 @@ public abstract class ItemDao {
 
     @Query("SELECT * FROM item_tag WHERE tag LIKE '%'||:search||'%'")
     public abstract List<ItemTag> searchItemTag(String search);
+
+    /**
+     * Exact tag-name lookup for the tag filter: the OR-union of item ids
+     * carrying ANY of the given tags. Queried through
+     * {@link DaoBatchQueryUtil#queryInBatches} in
+     * {@link #SQLITE_IN_CHUNK_SIZE} chunks so tag sets beyond the SQLite
+     * bind cap cannot break the IN(...) list; the concatenated chunk
+     * results are deduplicated into one union (SELECT DISTINCT only
+     * dedups within a chunk, but an item holding tags from two chunks
+     * must still appear once). Deliberately NOT archive-filtered - the
+     * archive boundary is enforced by the caller's post-filter (same
+     * contract as {@link #searchItemTag(String)}).
+     */
+    public List<Long> findItemIdsByTags(List<String> tags) {
+        return new ArrayList<>(new LinkedHashSet<>(
+                DaoBatchQueryUtil.queryInBatches(tags, this::findItemIdsByTagsChunk)));
+    }
+
+    @Query("SELECT DISTINCT item_id FROM item_tag WHERE tag IN (:tags)")
+    protected abstract List<Long> findItemIdsByTagsChunk(List<String> tags);
+
+    /**
+     * Every distinct tag text in the tag filter picker, case-insensitively
+     * ordered (NOCASE) so the picker rows are alphabetized regardless of
+     * how the tags were typed.
+     */
+    @Query("SELECT DISTINCT tag FROM item_tag ORDER BY tag COLLATE NOCASE")
+    public abstract List<String> findDistinctTags();
+
+    // location filter query family (item-table side; the item_location
+    // table itself is owned by ItemLocationDao)
+
+    /**
+     * Exact OR-union of item ids sitting in ANY of the given locations
+     * (NOT recursive - a parent selection does not include the child
+     * locations' items; callers expand the tree themselves). Queried
+     * through {@link DaoBatchQueryUtil#queryInBatches} in
+     * {@link #SQLITE_IN_CHUNK_SIZE} chunks like
+     * {@link #findItemIdsByTags(List)}, but with NO output-dedup wrapper:
+     * an item sits in at most one location, so after the util's input
+     * dedup no row can land in two chunks (unlike tags, where one item
+     * can carry two selected tags). Deliberately NOT archive-filtered -
+     * the archive boundary is enforced by the caller's post-filter (same
+     * contract as {@link #findItemIdsByTags(List)}).
+     */
+    public List<Long> findItemIdsByLocationIds(List<Long> locationIds) {
+        return DaoBatchQueryUtil.queryInBatches(locationIds, this::findItemIdsByLocationIdsChunk);
+    }
+
+    @Query("SELECT DISTINCT id FROM item WHERE location_id IN (:locationIds)")
+    protected abstract List<Long> findItemIdsByLocationIdsChunk(List<Long> locationIds);
+
+    /**
+     * Exact OR-union of ACTIVE item ids ({@code archived = 0}) sitting in
+     * ANY of the given locations - the dashboard locations row's deep-link
+     * set. Same NOT-recursive, chunked-through-
+     * {@link DaoBatchQueryUtil#queryInBatches} and empty/null-input-safe
+     * semantics (an empty or null list yields an empty result without
+     * reaching the IN(...) query) as {@link #findItemIdsByLocationIds(List)},
+     * including its no-output-dedup contract; locations are
+     * user-created so the location-id input stays far below the bind cap
+     * and the chunking is the sibling's defensive uniformity. Unlike the
+     * sibling this IS archive-filtered, in the WHERE clause itself: this
+     * lookup is a deep-link PRODUCER whose id set pins the active items
+     * list directly, so its active-only contract must hold by construction,
+     * consistent with the row's active-only
+     * {@link #countItemsByLocationIds(List)} counts.
+     */
+    public List<Long> findActiveItemIdsByLocationIds(List<Long> locationIds) {
+        return DaoBatchQueryUtil.queryInBatches(locationIds, this::findActiveItemIdsByLocationIdsChunk);
+    }
+
+    @Query("SELECT DISTINCT id FROM item WHERE location_id IN (:locationIds)" +
+            " AND archived = 0")
+    protected abstract List<Long> findActiveItemIdsByLocationIdsChunk(List<Long> locationIds);
+
+    /**
+     * Per-location ACTIVE item counts for the location picker's badges.
+     * Caller must short-circuit on an empty ids list (Room binds one ?
+     * per element, so an empty IN(...) is invalid SQL - same contract as
+     * {@link #findItemLocationsByLocationIds(List)}); locations are
+     * user-created so the list stays far below the bind cap and needs no
+     * chunking. Locations with no (active) items are simply absent from
+     * the result - callers treat a missing entry as zero.
+     */
+    @Query("SELECT location_id AS locationId, COUNT(*) AS itemCount" +
+            " FROM item WHERE location_id IN (:locationIds) AND archived = 0" +
+            " GROUP BY location_id")
+    public abstract List<ItemLocationItemCount> countItemsByLocationIds(List<Long> locationIds);
+
+    /**
+     * Batch location lookup for {@link #prepareItemState}'s assembly. This
+     * item_location-table read is declared here (instead of only in
+     * ItemLocationDao) because the assembly runs inside ItemDao and Room
+     * DAO instances cannot call each other - the same cross-table ownership
+     * ItemDao already has over its item_image/item_tag queries. The SQL is
+     * an intentional twin of
+     * {@link ItemLocationDao#findItemLocationsByLocationIds(List)} - kept
+     * in sync with it by hand for that same reason.
+     * Caller must short-circuit on an empty ids list (empty IN(...) is
+     * invalid SQL).
+     */
+    @Query("SELECT * FROM item_location WHERE id IN (:locationIds)")
+    protected abstract List<ItemLocation> findItemLocationsByLocationIds(List<Long> locationIds);
 
     /**
      * Exact (=) barcode match, most-recent-first (created DESC, id DESC as
@@ -260,11 +399,17 @@ public abstract class ItemDao {
     @RawQuery
     protected abstract List<Item> findItemsRaw(SupportSQLiteQuery query);
 
+    @RawQuery
+    protected abstract List<Long> findItemIdsRaw(SupportSQLiteQuery query);
+
     /**
      * ORDER BY fragment per {@link QueryOrderBy}, identical to the former
      * hand-written @Query sort matrix: the null/default composite is
      * expired DESC, updated DESC, created DESC and the single-key variants
-     * have no tiebreaker. The fragment comes ONLY from this enum - never
+     * have no tiebreaker. The TAG_* variants order by each item's minimum
+     * tag via a correlated subquery (SQLite has no MIN() OVER window on
+     * older API levels), so tagless items (NULL key) sort first on ASC and
+     * last on DESC. The fragment comes ONLY from this enum - never
      * user input - which is the injection boundary that makes the string
      * concatenation in the @RawQuery wrappers safe.
      */
@@ -285,6 +430,12 @@ public abstract class ItemDao {
                 return " ORDER BY created_date_time ASC";
             case CREATED_DATE_TIME_DESC:
                 return " ORDER BY created_date_time DESC";
+            case TAG_ASC:
+                return " ORDER BY (SELECT MIN(tag) FROM item_tag" +
+                        " WHERE item_tag.item_id = item.id) ASC";
+            case TAG_DESC:
+                return " ORDER BY (SELECT MIN(tag) FROM item_tag" +
+                        " WHERE item_tag.item_id = item.id) DESC";
             default:
                 return " ORDER BY expired_date_time DESC, updated_date_time DESC, created_date_time DESC";
         }
@@ -329,12 +480,41 @@ public abstract class ItemDao {
         return prepareItemState(findItemsRaw(new SimpleSQLiteQuery(sql, itemId.toArray())));
     }
 
-    public List<ItemState> findItemStateByIdsWithLimit(List<Long> itemIds, QueryOrderBy queryOrderBy, int limit) {
-        String sql = "SELECT * FROM item WHERE id IN (" + placeholders(itemIds.size()) + ")"
-                + orderClause(queryOrderBy) + " LIMIT ?";
-        List<Object> args = new ArrayList<>(itemIds);
-        args.add(limit);
-        return prepareItemState(findItemsRaw(new SimpleSQLiteQuery(sql, args.toArray())));
+    /**
+     * {@link #findItemStatesByIds(List, QueryOrderBy)} for id sets that can
+     * outgrow the SQLite bind cap: the tag filter's union is user-data-sized
+     * (one tag can match arbitrarily many items), so its ids must be
+     * fetched chunk by chunk (see {@link #SQLITE_IN_CHUNK_SIZE}). The
+     * GLOBAL order is established FIRST by a bind-free ORDER BY over the
+     * whole item table - exact {@link #orderClause(QueryOrderBy)} semantics
+     * with no duplicated Java comparator - then the surviving ids are
+     * chunked in that order ({@link #chunkIds(List)}) and fetched per chunk
+     * (same concatenate-per-chunk assembly as {@link #prepareItemState}),
+     * which preserves the global order UP TO tie-groups: rows sharing the
+     * ORDER BY key have unspecified order in either path (the same tie
+     * contract as the unchunked {@link #findItemStatesByIds(List, QueryOrderBy)};
+     * the per-chunk ORDER BY is redundant but consistent), so a tie-group
+     * may come back ordered differently than the single-statement fetch.
+     * Small sets skip the extra statement and behave exactly like
+     * {@link #findItemStatesByIds(List, QueryOrderBy)}.
+     */
+    public List<ItemState> findItemStatesByIdsChunked(List<Long> itemIds, QueryOrderBy queryOrderBy) {
+        if (itemIds.size() <= SQLITE_IN_CHUNK_SIZE) {
+            return findItemStatesByIds(itemIds, queryOrderBy);
+        }
+        Set<Long> filterIds = new LinkedHashSet<>(itemIds);
+        List<Long> filteredIds = new ArrayList<>();
+        for (Long itemId : findItemIdsRaw(new SimpleSQLiteQuery(
+                "SELECT id FROM item" + orderClause(queryOrderBy)))) {
+            if (filterIds.contains(itemId)) {
+                filteredIds.add(itemId);
+            }
+        }
+        List<ItemState> itemStates = new ArrayList<>(filteredIds.size());
+        for (List<Long> chunk : chunkIds(filteredIds)) {
+            itemStates.addAll(findItemStatesByIds(chunk, queryOrderBy));
+        }
+        return itemStates;
     }
 
     @Transaction

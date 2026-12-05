@@ -62,6 +62,7 @@
     <string name="expired_">已过期：%s</string>
     <string name="error_please_select_item">错误，请选择条目</string>
     <string name="title_sort">排序</string>
+    <string name="title_filter">筛选</string>
     <string name="title_view_mode">查看模式</string>
     <string name="title_view_mode_detailed">切换到详细视图</string>
     <string name="title_view_mode_compact">切换到紧凑视图</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">更新时间降序</string>
     <string name="sort_by_created_date_time_asc">创建时间升序</string>
     <string name="sort_by_created_date_time_desc">创建时间降序</string>
+    <string name="sort_by_tag_asc">标签升序</string>
+    <string name="sort_by_tag_desc">标签降序</string>
     <string name="export_data">导出数据</string>
     <string name="import_data">导入数据</string>
     <string name="share_backup_file">分享备份文件</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s：%2$s · %3$s</string>
     <string name="report_expires">到期时间：%1$s</string>
     <string name="report_created">创建时间：%1$s</string>
+    <string name="report_location">位置：%1$s</string>
     <string name="report_photo_omitted">（照片已省略 — 已达图片上限）</string>
     <string name="report_includes_archived">包含已归档条目</string>
     <string name="report_archived_suffix">已归档</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">库存不足</string>
     <string name="dashboard_expired_label">已过期</string>
     <string name="dashboard_expiring_soon_label">即将过期</string>
+    <string name="dashboard_locations_label">位置</string>
     <string name="dashboard_low_stock_item_">%1$s（最少 %2$d）</string>
     <string name="dashboard_no_upcoming_reminders">没有即将到来的提醒</string>
     <string name="dashboard_upcoming_reminders_">%1$d 个即将到来</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">即将到期（%1$d）</string>
     <string name="filter_label_low_stock">库存不足（%1$d）</string>
     <string name="filter_label_inventory_alerts">库存警报（%1$d）</string>
+    <string name="filter_label_locations">位置（%1$d）</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">筛选项目</string>
+    <string name="select_all">全选</string>
+    <string name="clear">清除</string>
+    <string name="no_tags">暂无标签</string>
+    <string name="filter_match_all_tags">匹配所有标签</string>
+    <string name="header_locations">位置</string>
+    <string name="form_location">位置</string>
+    <string name="title_locations">位置</string>
+    <string name="add_root_location">添加顶层位置</string>
+    <string name="add_sublocation">添加子位置</string>
+    <string name="rename">重命名</string>
+    <string name="confirm_delete_location_">删除 %1$s？其中的 %2$d 个项目将变为未放置状态，其子位置将上移一级。</string>
+    <string name="no_locations">暂无位置</string>
+    <string name="no_location">无位置</string>
+    <string name="success_adding_location">位置已添加</string>
+    <string name="success_deleting_location">位置已删除</string>
+    <string name="success_updating_location">位置已更新</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">购物清单</string>

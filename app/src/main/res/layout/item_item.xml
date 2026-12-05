@@ -144,6 +144,33 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/text_barcode" />
 
+        <!-- Chip-styled wrapping TextView (NOT a Material Chip): Material Chips
+             are single-line by design and ellipsize long location breadcrumbs
+             mid-path ("...L1…"); the user decision is that the label wraps to
+             additional lines instead of truncating. The id is kept as
+             container_location_display so the compact ConstraintSet (which
+             hides it by id) and both layout constraints keep working unchanged.
+             Pill background: bg_location_chip; text inherits the theme's
+             standard body style like text_name/text_amount. -->
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/container_location_display"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/text_margin"
+            android:layout_marginTop="@dimen/text_margin"
+            android:layout_marginEnd="@dimen/text_margin"
+            android:background="@drawable/bg_location_chip"
+            android:drawablePadding="8dp"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp"
+            app:drawableStartCompat="@drawable/ic_place_black"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/container_tag_display"
+            tools:text="Kitchen > L2 > L3 > L4 > L5 > L6 > L7 > L8 > L9 > L10" />
+
         <LinearLayout
             android:id="@+id/container_action_button"
             android:layout_width="wrap_content"
@@ -151,7 +178,7 @@
             android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/container_tag_display">
+            app:layout_constraintTop_toBottomOf="@id/container_location_display">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_edit"

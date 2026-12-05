@@ -14,9 +14,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +61,8 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
     private static final int ORDER_BY_UPDATED_DATE_TIME_DESC = 4;
     private static final int ORDER_BY_CREATED_DATE_TIME = 5;
     private static final int ORDER_BY_CREATED_DATE_TIME_DESC = 6;
+    private static final int ORDER_BY_TAG = 7;
+    private static final int ORDER_BY_TAG_DESC = 8;
 
     @NavInject
     private transient INavigator mNavigator;
@@ -136,6 +140,14 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
         mArchiveItemCmd = mSvProvider.get(ArchiveItemCmd.class);
         mDuplicateItemCmd = mSvProvider.get(DuplicateItemCmd.class);
         mQueryItemCmd = mSvProvider.get(QueryItemCmd.class);
+        // one initial fetch of the id→breadcrumb map behind the item cards'
+        // location badges (kept fresh by the location-flow subscriptions in
+        // createView); it rides on the main thread so the adapter sees it
+        // before the first row bind
+        mRxDisposer.add("provideComponent_findLocationPaths",
+                mQueryItemCmd.findLocationPaths()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(this::applyLocationPaths));
         if (mCheckMode) {
             mItemRecyclerViewAdapter = new CheckableItemRecyclerViewAdapter(mPagedItemCmd, mNavigator, this, mCheckedItemIds);
         } else if (mSelectMode) {
@@ -197,6 +209,12 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                         case ORDER_BY_CREATED_DATE_TIME_DESC:
                             mPagedItemCmd.orderItemByCreatedDateTimeDesc();
                             break;
+                        case ORDER_BY_TAG:
+                            mPagedItemCmd.orderItemByTag();
+                            break;
+                        case ORDER_BY_TAG_DESC:
+                            mPagedItemCmd.orderItemByTagDesc();
+                            break;
                         default:
                             mPagedItemCmd.resetOrder();
                     }
@@ -255,6 +273,18 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                                 mItemRecyclerViewAdapter.notifyItemAdded(itemState);
                                 recyclerView.scrollToPosition(0);
                             }
+                            // An import emits NO location events by design (see
+                            // ImportCmd), so a location restored by an import
+                            // would stay missing from the paths map behind the
+                            // item cards' location badges until the next
+                            // location mutation; refetch when the added row
+                            // carries one. The keyed onLocationChanged pipeline
+                            // is latest-wins, so an import burst refetches once
+                            // (and refreshes the list once) instead of stacking
+                            // N fetches.
+                            if (itemState.getItemLocation() != null) {
+                                onLocationChanged();
+                            }
                         }));
         mRxDisposer.add("createView_onItemUpdated",
                 mItemChangeNotifier.getUpdatedItemFlow().observeOn(AndroidSchedulers.mainThread())
@@ -300,6 +330,29 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                         .observeOn(AndroidSchedulers.mainThread())
                         .subscribe(itemState ->
                                 mItemRecyclerViewAdapter.notifyItemUpdated(itemState)));
+        // Location changes (rename/re-parent, delete, add) invalidate two
+        // cached views over the data at once: the id→path map behind the
+        // item cards' location badges (a rename would keep rendering the
+        // old breadcrumb), and - when a location filter is active - the
+        // list membership itself (a delete must un-match its former
+        // members). A FULL cmd refresh instead of patching individual rows
+        // keeps every derived view (badges, paths, the hosting page's
+        // filter chips) consistent in one shot; location edits are rare,
+        // hand-made actions, so the refetch cost is fine.
+        mRxDisposer.add("createView_onItemLocationUpdated",
+                mItemChangeNotifier.getUpdatedItemLocationFlow()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemLocation -> onLocationChanged()));
+        mRxDisposer.add("createView_onItemLocationDeleted",
+                mItemChangeNotifier.getDeletedItemLocationFlow()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemLocation -> onLocationChanged()));
+        // added as well: cheap and rare, and it keeps the paths map (and so
+        // the badges) ready for a location that just became reachable
+        mRxDisposer.add("createView_onItemLocationAdded",
+                mItemChangeNotifier.getAddedItemLocationFlow()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemLocation -> onLocationChanged()));
         mRxDisposer.add("createView_onItemImagesDeleted",
                 mItemChangeNotifier.getDeletedItemImagesFlow()
                         .map(itemImages -> {
@@ -432,8 +485,103 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
         mPagedItemCmd.setItemFilter(filterItemIds);
     }
 
+    /**
+     * Current item-ID-set filter (null when no filtered mode is active);
+     * the hosting page reads it to detect an in-place transition out of
+     * deep-link filtered mode.
+     */
+    public List<Long> getItemFilter() {
+        return mPagedItemCmd.getItemFilter();
+    }
+
+    /**
+     * Optional tag filter for the items list (OR semantics by default, see
+     * {@link #setFilterTagsMatchAll(boolean)}); null or an EMPTY collection
+     * clears it. Callers refresh after changing it. UI (the dismissible
+     * chips) stays in the hosting page.
+     */
+    public void setFilterTags(Collection<String> filterTags) {
+        mPagedItemCmd.setFilterTags(filterTags);
+    }
+
+    public void clearFilterTags() {
+        mPagedItemCmd.setFilterTags(null);
+    }
+
+    /**
+     * Switches how the tag filter combines (OR-union by default; true =
+     * AND-intersection "match all tags"). Tags-only by design: locations
+     * keep their OR semantics in both modes. Callers refresh after
+     * changing it.
+     */
+    public void setFilterTagsMatchAll(boolean filterTagsMatchAll) {
+        mPagedItemCmd.setFilterTagsMatchAll(filterTagsMatchAll);
+    }
+
+    /**
+     * Current tag-combination mode; the hosting page re-shows it as the
+     * filter picker's initial toggle state.
+     */
+    public boolean isFilterTagsMatchAll() {
+        return mPagedItemCmd.isFilterTagsMatchAll();
+    }
+
+    /**
+     * Current tag filter selection (null when no tag filter is active); the
+     * hosting page re-shows it as the filter picker's initial selection.
+     */
+    public LinkedHashSet<String> getFilterTags() {
+        return mPagedItemCmd.getFilterTags();
+    }
+
+    /**
+     * Optional location filter for the items list (OR semantics, expanded
+     * to descendants at query time); null or an EMPTY collection clears it.
+     * Callers refresh after changing it. UI (the dismissible chips) stays
+     * in the hosting page.
+     */
+    public void setFilterLocationIds(Collection<Long> filterLocationIds) {
+        mPagedItemCmd.setFilterLocationIds(filterLocationIds);
+    }
+
+    public void clearFilterLocationIds() {
+        mPagedItemCmd.setFilterLocationIds(null);
+    }
+
+    /**
+     * Current location filter selection (null when no location filter is
+     * active); the hosting page re-shows it as the filter picker's initial
+     * selection.
+     */
+    public LinkedHashSet<Long> getFilterLocationIds() {
+        return mPagedItemCmd.getFilterLocationIds();
+    }
+
     public void refresh() {
         mPagedItemCmd.refresh();
+    }
+
+    /**
+     * Pushes a freshly fetched id→breadcrumb map into the item adapter (its
+     * rows read it at bind time), then refreshes the list so the re-binds
+     * pick the map up together with any membership change - see the
+     * location-flow subscriptions in createView for why this is a full
+     * refresh.
+     */
+    private void onLocationChanged() {
+        mRxDisposer.add("onLocationChanged_findLocationPaths",
+                mQueryItemCmd.findLocationPaths()
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(locationPaths -> {
+                            applyLocationPaths(locationPaths);
+                            mPagedItemCmd.refresh();
+                        }));
+    }
+
+    private void applyLocationPaths(Map<Long, String> locationPaths) {
+        if (mItemRecyclerViewAdapter instanceof ItemRecyclerViewAdapter) {
+            ((ItemRecyclerViewAdapter) mItemRecyclerViewAdapter).setLocationPaths(locationPaths);
+        }
     }
 
     private void confirmDeleteItem(NavRoute navRoute, ItemState itemState) {
@@ -580,6 +728,14 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
 
     public void orderItemByCreatedDateTimeDesc() {
         mOrderByOption.onNext(ORDER_BY_CREATED_DATE_TIME_DESC);
+    }
+
+    public void orderItemByTag() {
+        mOrderByOption.onNext(ORDER_BY_TAG);
+    }
+
+    public void orderItemByTagDesc() {
+        mOrderByOption.onNext(ORDER_BY_TAG_DESC);
     }
 
     public void resetOrderItem() {

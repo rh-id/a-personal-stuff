@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Varunduskaust on määratud</string>
     <string name="auto_backup_last_success">Viimane varundus: %s</string>
     <string name="auto_backup_last_failure">Varundus ebaõnnestus: %s</string>
+    <string name="manage_locations">Halda asukohti</string>
 </resources>

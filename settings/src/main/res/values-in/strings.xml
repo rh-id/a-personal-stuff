@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Folder pencadangan ditetapkan</string>
     <string name="auto_backup_last_success">Pencadangan terakhir: %s</string>
     <string name="auto_backup_last_failure">Pencadangan gagal: %s</string>
+    <string name="manage_locations">Kelola lokasi</string>
 </resources>

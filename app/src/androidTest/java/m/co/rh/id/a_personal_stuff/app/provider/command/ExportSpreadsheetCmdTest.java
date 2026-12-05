@@ -23,8 +23,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
@@ -34,8 +36,10 @@ import m.co.rh.id.a_personal_stuff.app.provider.service.ExportService;
 import m.co.rh.id.a_personal_stuff.app.testutil.TestSeeds;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModuleContributorRegistry;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.provider.FileHelper;
 import m.co.rh.id.a_personal_stuff.base.provider.component.ItemFileHelper;
@@ -177,12 +181,23 @@ public class ExportSpreadsheetCmdTest {
     public void exportWithFullData() throws Exception {
         Date now = new Date();
 
+        // location tree for the Location column: "Full Item" sits in the
+        // child, "Full Item 2" stays unlocated
+        ItemLocation kitchen = new ItemLocation();
+        kitchen.name = "Kitchen";
+        mAppDb.itemLocationDao().insertLocation(kitchen);
+        ItemLocation fridge = new ItemLocation();
+        fridge.name = "Fridge";
+        fridge.parentLocationId = kitchen.id;
+        mAppDb.itemLocationDao().insertLocation(fridge);
+
         Item item = TestSeeds.item("Full Item", now);
         item.amount = 3;
         item.minAmount = 5;
         item.price = new BigDecimal("29.99");
         item.description = "Complete test item";
         item.expiredDateTime = new Date(now.getTime() + 2592000000L);
+        item.locationId = fridge.id;
 
         // TreeSet sorts the tags, so "another" is joined before "fulltest"
         TreeSet<ItemTag> itemTags = new TreeSet<>();
@@ -276,11 +291,15 @@ public class ExportSpreadsheetCmdTest {
                 Sheet itemsSheet = workbook.getSheet("Items");
                 assertNotNull(itemsSheet);
                 assertEquals(3, itemsSheet.getPhysicalNumberOfRows());
-                assertEquals(12, itemsSheet.getRow(0).getPhysicalNumberOfCells());
+                assertEquals(13, itemsSheet.getRow(0).getPhysicalNumberOfCells());
                 // the new Min Amount column sits right after Amount, mirroring
                 // the item detail form's field order
                 assertEquals(mContext.getString(R.string.form_min_amount),
                         itemsSheet.getRow(0).getCell(3).getStringCellValue());
+                // the Location column sits after Images (12th data column);
+                // when archived rows are excluded it is the LAST column
+                assertEquals(mContext.getString(R.string.header_locations),
+                        itemsSheet.getRow(0).getCell(12).getStringCellValue());
                 // Item rows are ordered by the export's expired_date_time DESC sort
                 // (NULLs last), not insertion order: "Full Item" (future expiry) is
                 // row 1, tagless "Full Item 2" (null expiry) is row 2.
@@ -304,10 +323,14 @@ public class ExportSpreadsheetCmdTest {
                 assertTrue(Math.abs(actualExpiry.getTime() - expectedExpiry.getTime()) <= 1000);
                 assertEquals("another, fulltest", itemRow.getCell(10).getStringCellValue());
                 assertEquals("img1.jpg, img2.jpg", itemRow.getCell(11).getStringCellValue());
+                // "Full Item" sits in the child location: the breadcrumb joins
+                // root → leaf with the shared " > " separator
+                assertEquals("Kitchen > Fridge", itemRow.getCell(12).getStringCellValue());
                 assertEquals("Full Item 2", itemsSheet.getRow(2).getCell(1).getStringCellValue());
                 assertTrue(isCellBlank(itemsSheet.getRow(2).getCell(3)));
                 assertTrue(isCellBlank(itemsSheet.getRow(2).getCell(10)));
                 assertTrue(isCellBlank(itemsSheet.getRow(2).getCell(11)));
+                assertTrue(isCellBlank(itemsSheet.getRow(2).getCell(12)));
 
                 // Column widths are auto-computed from content length
                 // (POI width unit is 1/256 of a character width):
@@ -445,6 +468,8 @@ public class ExportSpreadsheetCmdTest {
                 assertTrue(isCellBlank(itemRow.getCell(6)));
                 assertTrue(isCellBlank(itemRow.getCell(7)));
                 assertTrue(isCellBlank(itemRow.getCell(11)));
+                // unlocated item: the Location cell exports blank too
+                assertTrue(isCellBlank(itemRow.getCell(12)));
             } finally {
                 workbook.close();
             }
@@ -565,17 +590,20 @@ public class ExportSpreadsheetCmdTest {
                 TestSeeds.itemUsage(archivedItemId, "used while archived", now));
 
         // include=false (also the execute() default): archived row is NOT
-        // written into the Items sheet and no Archived column exists, but the
-        // Usages sheet still resolves the archived item's name
+        // written into the Items sheet, no Archived column exists and the
+        // Location column is the LAST one, but the Usages sheet still
+        // resolves the archived item's name
         File xlsxDefault = new ExportSpreadsheetCmd(mProvider).execute(false).blockingGet();
         try {
             XSSFWorkbook workbook = openWorkbook(xlsxDefault);
             try {
                 Sheet itemsSheet = workbook.getSheet("Items");
                 assertEquals(2, itemsSheet.getPhysicalNumberOfRows());
-                assertEquals(12, itemsSheet.getRow(0).getPhysicalNumberOfCells());
+                assertEquals(13, itemsSheet.getRow(0).getPhysicalNumberOfCells());
                 assertEquals("Active Item",
                         itemsSheet.getRow(1).getCell(1).getStringCellValue());
+                assertEquals(mContext.getString(R.string.header_locations),
+                        itemsSheet.getRow(0).getCell(12).getStringCellValue());
 
                 Sheet usagesSheet = workbook.getSheet("Usages");
                 assertEquals(2, usagesSheet.getPhysicalNumberOfRows());
@@ -589,22 +617,120 @@ public class ExportSpreadsheetCmdTest {
         }
 
         // include=true: archived row IS written with the trailing Archived
-        // column (header + per-row 1/0)
+        // column (header + per-row 1/0) appended AFTER Location, so
+        // Archived stays LAST
         File xlsxIncluded = new ExportSpreadsheetCmd(mProvider).execute(true).blockingGet();
         try {
             XSSFWorkbook workbook = openWorkbook(xlsxIncluded);
             try {
                 Sheet itemsSheet = workbook.getSheet("Items");
                 assertEquals(3, itemsSheet.getPhysicalNumberOfRows());
-                assertEquals(13, itemsSheet.getRow(0).getPhysicalNumberOfCells());
-                assertEquals(mContext.getString(R.string.header_archived),
+                assertEquals(14, itemsSheet.getRow(0).getPhysicalNumberOfCells());
+                assertEquals(mContext.getString(R.string.header_locations),
                         itemsSheet.getRow(0).getCell(12).getStringCellValue());
+                assertEquals(mContext.getString(R.string.header_archived),
+                        itemsSheet.getRow(0).getCell(13).getStringCellValue());
                 assertEquals("Archived Item",
                         itemsSheet.getRow(1).getCell(1).getStringCellValue());
-                assertEquals(1, itemsSheet.getRow(1).getCell(12).getNumericCellValue(), 0);
+                assertEquals(1, itemsSheet.getRow(1).getCell(13).getNumericCellValue(), 0);
                 assertEquals("Active Item",
                         itemsSheet.getRow(2).getCell(1).getStringCellValue());
-                assertEquals(0, itemsSheet.getRow(2).getCell(12).getNumericCellValue(), 0);
+                assertEquals(0, itemsSheet.getRow(2).getCell(13).getNumericCellValue(), 0);
+            } finally {
+                workbook.close();
+            }
+        } finally {
+            xlsxIncluded.delete();
+        }
+    }
+
+    @Test
+    public void locationColumnShowsBreadcrumbAndArchivedStaysLast() throws Exception {
+        Date now = new Date();
+
+        ItemLocation kitchen = new ItemLocation();
+        kitchen.name = "Kitchen";
+        mAppDb.itemLocationDao().insertLocation(kitchen);
+        ItemLocation fridge = new ItemLocation();
+        fridge.name = "Fridge";
+        fridge.parentLocationId = kitchen.id;
+        mAppDb.itemLocationDao().insertLocation(fridge);
+
+        Item inChild = TestSeeds.item("Child Item", now);
+        inChild.locationId = fridge.id;
+        TestSeeds.insertItemWithRelations(mAppDb, inChild, null, null);
+
+        Item inRoot = TestSeeds.item("Root Item", now);
+        inRoot.locationId = kitchen.id;
+        TestSeeds.insertItemWithRelations(mAppDb, inRoot, null, null);
+
+        Item unlocated = TestSeeds.item("Unlocated Item", now);
+        TestSeeds.insertItemWithRelations(mAppDb, unlocated, null, null);
+
+        // dangling locationId (no matching item_location row): the path
+        // lookup misses and the cell must export blank, not crash
+        Item dangling = TestSeeds.item("Dangling Item", now);
+        dangling.locationId = 7777777L;
+        TestSeeds.insertItemWithRelations(mAppDb, dangling, null, null);
+
+        Item archived = TestSeeds.item("Archived Item", now);
+        archived.archived = true;
+        TestSeeds.insertItemWithRelations(mAppDb, archived, null, null);
+
+        // include=false: Location is the LAST column (no trailing Archived)
+        File xlsxDefault = new ExportSpreadsheetCmd(mProvider).execute(false).blockingGet();
+        try {
+            XSSFWorkbook workbook = openWorkbook(xlsxDefault);
+            try {
+                Sheet itemsSheet = workbook.getSheet("Items");
+                assertEquals(13, itemsSheet.getRow(0).getPhysicalNumberOfCells());
+                assertEquals(mContext.getString(R.string.header_locations),
+                        itemsSheet.getRow(0).getCell(12).getStringCellValue());
+                // rows order under the export's composite sort is not pinned
+                // here (equal timestamps), so classify by the Name column
+                Map<String, String> pathByName = new HashMap<>();
+                for (int r = 1; r <= itemsSheet.getLastRowNum(); r++) {
+                    Row row = itemsSheet.getRow(r);
+                    pathByName.put(row.getCell(1).getStringCellValue(),
+                            isCellBlank(row.getCell(12)) ? "" : row.getCell(12).getStringCellValue());
+                }
+                assertEquals("Kitchen > Fridge", pathByName.get("Child Item"));
+                assertEquals("Kitchen", pathByName.get("Root Item"));
+                assertEquals("", pathByName.get("Unlocated Item"));
+                assertEquals("dangling locationId must export blank",
+                        "", pathByName.get("Dangling Item"));
+            } finally {
+                workbook.close();
+            }
+        } finally {
+            xlsxDefault.delete();
+        }
+
+        // include=true: the Archived column is appended AFTER Location, so
+        // the Archived-last contract holds with the Location column present
+        File xlsxIncluded = new ExportSpreadsheetCmd(mProvider).execute(true).blockingGet();
+        try {
+            XSSFWorkbook workbook = openWorkbook(xlsxIncluded);
+            try {
+                Sheet itemsSheet = workbook.getSheet("Items");
+                assertEquals(14, itemsSheet.getRow(0).getPhysicalNumberOfCells());
+                assertEquals(mContext.getString(R.string.header_locations),
+                        itemsSheet.getRow(0).getCell(12).getStringCellValue());
+                assertEquals(mContext.getString(R.string.header_archived),
+                        itemsSheet.getRow(0).getCell(13).getStringCellValue());
+                Map<String, String> pathByName = new HashMap<>();
+                Map<String, Double> archivedFlagByName = new HashMap<>();
+                for (int r = 1; r <= itemsSheet.getLastRowNum(); r++) {
+                    Row row = itemsSheet.getRow(r);
+                    pathByName.put(row.getCell(1).getStringCellValue(),
+                            isCellBlank(row.getCell(12)) ? "" : row.getCell(12).getStringCellValue());
+                    archivedFlagByName.put(row.getCell(1).getStringCellValue(),
+                            isCellBlank(row.getCell(13)) ? null : row.getCell(13).getNumericCellValue());
+                }
+                assertEquals("Kitchen > Fridge", pathByName.get("Child Item"));
+                assertEquals("Kitchen", pathByName.get("Root Item"));
+                assertEquals(1.0, archivedFlagByName.get("Archived Item"), 0);
+                assertEquals(0.0, archivedFlagByName.get("Child Item"), 0);
             } finally {
                 workbook.close();
             }
@@ -702,6 +828,7 @@ public class ExportSpreadsheetCmdTest {
             providerRegistry.register(ILogger.class, NoOpLogger::new);
             providerRegistry.register(ModuleContributorRegistry.class, ModuleContributorRegistry::new);
             providerRegistry.register(ItemDao.class, this::getItemDao);
+            providerRegistry.register(ItemLocationDao.class, this::getItemLocationDao);
             providerRegistry.register(ItemMaintenanceDao.class, this::getItemMaintenanceDao);
             providerRegistry.register(ItemUsageDao.class, this::getItemUsageDao);
             providerRegistry.register(ItemReminderDao.class, this::getItemReminderDao);
@@ -729,6 +856,10 @@ public class ExportSpreadsheetCmdTest {
 
         private ItemDao getItemDao() {
             return mAppDb.itemDao();
+        }
+
+        private ItemLocationDao getItemLocationDao() {
+            return mAppDb.itemLocationDao();
         }
 
         private ItemMaintenanceDao getItemMaintenanceDao() {

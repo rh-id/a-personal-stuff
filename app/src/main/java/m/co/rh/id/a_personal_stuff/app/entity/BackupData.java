@@ -11,14 +11,15 @@ import java.util.List;
 
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 
 /**
  * The base-DB core of a backup: metadata plus the items anchor (items,
- * item images, item tags). :app owns this section because the items table is
- * the import anchor — it is imported first and supplies the old→new item id
- * remap every module contributor needs. Each feature module's sections are
- * written and parsed by its own
+ * item images, item tags, item locations). :app owns this section because
+ * the items table is the import anchor — it is imported first and supplies
+ * the old→new item id remap every module contributor needs. Each feature
+ * module's sections are written and parsed by its own
  * {@link m.co.rh.id.a_personal_stuff.base.contributor.ModuleBackupContributor};
  * this class deliberately knows nothing about them.
  */
@@ -28,14 +29,16 @@ public class BackupData {
     private static final String KEY_ITEMS = "items";
     private static final String KEY_ITEM_IMAGES = "itemImages";
     private static final String KEY_ITEM_TAGS = "itemTags";
+    private static final String KEY_ITEM_LOCATIONS = "itemLocations";
 
-    private static final int CURRENT_VERSION = 2;
+    private static final int CURRENT_VERSION = 3;
 
     public int version;
     public long exportedAt;
     public List<Item> items;
     public List<ItemImage> itemImages;
     public List<ItemTag> itemTags;
+    public List<ItemLocation> itemLocations;
 
     public BackupData() {
         version = CURRENT_VERSION;
@@ -43,6 +46,7 @@ public class BackupData {
         items = new ArrayList<>();
         itemImages = new ArrayList<>();
         itemTags = new ArrayList<>();
+        itemLocations = new ArrayList<>();
     }
 
     public JSONObject toJson() throws JSONException {
@@ -52,6 +56,7 @@ public class BackupData {
         json.put(KEY_ITEMS, itemListToJson(items));
         json.put(KEY_ITEM_IMAGES, imageListToJson(itemImages));
         json.put(KEY_ITEM_TAGS, tagListToJson(itemTags));
+        json.put(KEY_ITEM_LOCATIONS, locationListToJson(itemLocations));
         return json;
     }
 
@@ -62,6 +67,7 @@ public class BackupData {
         data.items = jsonToItemList(json.optJSONArray(KEY_ITEMS));
         data.itemImages = jsonToImageList(json.optJSONArray(KEY_ITEM_IMAGES));
         data.itemTags = jsonToTagList(json.optJSONArray(KEY_ITEM_TAGS));
+        data.itemLocations = jsonToLocationList(json.optJSONArray(KEY_ITEM_LOCATIONS));
         return data;
     }
 
@@ -80,6 +86,7 @@ public class BackupData {
             obj.put("createdDateTime", item.createdDateTime != null ? item.createdDateTime.getTime() : JSONObject.NULL);
             obj.put("updatedDateTime", item.updatedDateTime != null ? item.updatedDateTime.getTime() : JSONObject.NULL);
             obj.put("archived", item.archived);
+            obj.put("locationId", item.locationId != null ? item.locationId : JSONObject.NULL);
             arr.put(obj);
         }
         return arr;
@@ -103,6 +110,7 @@ public class BackupData {
             item.createdDateTime = obj.isNull("createdDateTime") ? null : new Date(obj.getLong("createdDateTime"));
             item.updatedDateTime = obj.isNull("updatedDateTime") ? null : new Date(obj.getLong("updatedDateTime"));
             item.archived = obj.optBoolean("archived", false);
+            item.locationId = obj.isNull("locationId") ? null : obj.optLong("locationId");
             list.add(item);
         }
         return list;
@@ -160,6 +168,34 @@ public class BackupData {
             tag.tag = obj.optString("tag", null);
             tag.createdDateTime = obj.isNull("createdDateTime") ? null : new Date(obj.getLong("createdDateTime"));
             list.add(tag);
+        }
+        return list;
+    }
+
+    private static JSONArray locationListToJson(List<ItemLocation> locations) throws JSONException {
+        JSONArray arr = new JSONArray();
+        for (ItemLocation location : locations) {
+            JSONObject obj = new JSONObject();
+            obj.put("id", location.id);
+            obj.put("name", location.name);
+            obj.put("parentLocationId", location.parentLocationId != null ? location.parentLocationId : JSONObject.NULL);
+            obj.put("createdDateTime", location.createdDateTime != null ? location.createdDateTime.getTime() : JSONObject.NULL);
+            arr.put(obj);
+        }
+        return arr;
+    }
+
+    private static List<ItemLocation> jsonToLocationList(JSONArray arr) throws JSONException {
+        List<ItemLocation> list = new ArrayList<>();
+        if (arr == null) return list;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject obj = arr.getJSONObject(i);
+            ItemLocation location = new ItemLocation();
+            location.id = obj.optLong("id", 0);
+            location.name = obj.optString("name", null);
+            location.parentLocationId = obj.isNull("parentLocationId") ? null : obj.optLong("parentLocationId");
+            location.createdDateTime = obj.isNull("createdDateTime") ? null : new Date(obj.getLong("createdDateTime"));
+            list.add(location);
         }
         return list;
     }

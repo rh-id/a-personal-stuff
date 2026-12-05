@@ -3,4 +3,6 @@
     <color name="dashboard_amber">#FFB300</color>
     <color name="dashboard_red">#EF5350</color>
     <color name="dashboard_divider">#1FFFFFFF</color>
+    <!-- Night variant of location_chip_background (12%-alpha white). -->
+    <color name="location_chip_background">#1FFFFFFF</color>
 </resources>

@@ -73,6 +73,7 @@
     <string name="expired_">Expired: %s</string>
     <string name="error_please_select_item">Error, please select item</string>
     <string name="title_sort">Sort</string>
+    <string name="title_filter">Filter</string>
     <string name="title_view_mode">View mode</string>
     <string name="title_view_mode_detailed">Switch to detailed view</string>
     <string name="title_view_mode_compact">Switch to compact view</string>
@@ -83,6 +84,8 @@
     <string name="sort_by_updated_date_time_desc">Updated Date Time Descending</string>
     <string name="sort_by_created_date_time_asc">Created Date Time Ascending</string>
     <string name="sort_by_created_date_time_desc">Created Date Time Descending</string>
+    <string name="sort_by_tag_asc">Tag Ascending</string>
+    <string name="sort_by_tag_desc">Tag Descending</string>
     <string name="export_data">Export Data</string>
     <string name="import_data">Import Data</string>
     <string name="share_backup_file">Share backup file</string>
@@ -143,6 +146,7 @@
     <string name="report_record_test_label" translatable="false">Test record</string>
     <string name="report_expires">Expires: %1$s</string>
     <string name="report_created">Created: %1$s</string>
+    <string name="report_location">Location: %1$s</string>
     <string name="report_photo_omitted">(photo omitted — image limit reached)</string>
     <string name="report_includes_archived">Includes archived items</string>
     <!-- appended to archived item names in the PDF summary table as " [suffix]" -->
@@ -185,6 +189,7 @@
     <string name="dashboard_low_stock_label">Low stock</string>
     <string name="dashboard_expired_label">Expired</string>
     <string name="dashboard_expiring_soon_label">Expiring soon</string>
+    <string name="dashboard_locations_label">Locations</string>
     <string name="dashboard_low_stock_item_">%1$s (min %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">No upcoming reminders</string>
     <string name="dashboard_upcoming_reminders_">%1$d upcoming</string>
@@ -204,6 +209,27 @@
     <string name="filter_label_expiring">Expiring (%1$d)</string>
     <string name="filter_label_low_stock">Low stock (%1$d)</string>
     <string name="filter_label_inventory_alerts">Inventory alerts (%1$d)</string>
+    <string name="filter_label_locations">Locations (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filter items</string>
+    <string name="select_all">Select all</string>
+    <string name="clear">Clear</string>
+    <string name="no_tags">No tags yet</string>
+    <string name="filter_match_all_tags">Match all tags</string>
+    <string name="header_locations">Locations</string>
+    <string name="form_location">Location</string>
+    <string name="title_locations">Locations</string>
+    <string name="add_root_location">Add root location</string>
+    <string name="add_sublocation">Add sublocation</string>
+    <string name="rename">Rename</string>
+    <string name="confirm_delete_location_">Delete %1$s? %2$d item(s) in it will become unlocated and its sublocations move up one level.</string>
+    <string name="no_locations">No locations yet</string>
+    <string name="no_location">No location</string>
+    <string name="success_adding_location">Location added</string>
+    <string name="success_deleting_location">Location deleted</string>
+    <string name="success_updating_location">Location updated</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Shopping list</string>

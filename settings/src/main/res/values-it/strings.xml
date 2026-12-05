@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Cartella di backup impostata</string>
     <string name="auto_backup_last_success">Ultimo backup: %s</string>
     <string name="auto_backup_last_failure">Backup non riuscito: %s</string>
+    <string name="manage_locations">Gestisci posizioni</string>
 </resources>

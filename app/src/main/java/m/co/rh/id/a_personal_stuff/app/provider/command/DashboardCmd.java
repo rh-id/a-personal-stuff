@@ -4,7 +4,9 @@ import android.content.Context;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -17,8 +19,13 @@ import m.co.rh.id.a_personal_stuff.app.provider.component.InventoryStatsCalculat
 import m.co.rh.id.a_personal_stuff.app.ui.model.DashboardData;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModuleContributorRegistry;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModuleDashboardContributor;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
+import m.co.rh.id.a_personal_stuff.base.model.ItemLocationItemCount;
 import m.co.rh.id.a_personal_stuff.base.provider.notifier.ItemChangeNotifier;
+import m.co.rh.id.a_personal_stuff.base.util.ItemLocationPaths;
 import m.co.rh.id.a_personal_stuff.item_reminder.dao.ItemReminderDao;
 import m.co.rh.id.a_personal_stuff.settings.provider.component.SettingsSharedPreferences;
 import m.co.rh.id.alogger.ILogger;
@@ -38,6 +45,8 @@ public class DashboardCmd implements ProviderDisposable {
 
     private ExecutorService mExecutorService;
     private InventoryStatsCalculator mInventoryStatsCalculator;
+    private ItemDao mItemDao;
+    private ItemLocationDao mItemLocationDao;
     private ItemReminderDao mItemReminderDao;
     private SettingsSharedPreferences mSettingsSharedPreferences;
     private ItemChangeNotifier mItemChangeNotifier;
@@ -50,6 +59,8 @@ public class DashboardCmd implements ProviderDisposable {
     public DashboardCmd(Provider provider) {
         mExecutorService = provider.get(ExecutorService.class);
         mInventoryStatsCalculator = provider.get(InventoryStatsCalculator.class);
+        mItemDao = provider.get(ItemDao.class);
+        mItemLocationDao = provider.get(ItemLocationDao.class);
         mItemReminderDao = provider.get(ItemReminderDao.class);
         mSettingsSharedPreferences = provider.get(SettingsSharedPreferences.class);
         mItemChangeNotifier = provider.get(ItemChangeNotifier.class);
@@ -75,6 +86,15 @@ public class DashboardCmd implements ProviderDisposable {
         // reminder add/update/delete)
         List<Flowable<Object>> triggers = new ArrayList<>();
         triggers.add(mItemChangeNotifier.getAnyItemChangeFlow().map(itemState -> (Object) itemState));
+        // location edits (add/rename/re-parent/delete) emit no ITEM events,
+        // so without their own triggers the locations row would keep its
+        // stale counts until the next unrelated item change
+        triggers.add(mItemChangeNotifier.getAddedItemLocationFlow()
+                .map(itemLocation -> (Object) itemLocation));
+        triggers.add(mItemChangeNotifier.getUpdatedItemLocationFlow()
+                .map(itemLocation -> (Object) itemLocation));
+        triggers.add(mItemChangeNotifier.getDeletedItemLocationFlow()
+                .map(itemLocation -> (Object) itemLocation));
         for (ModuleDashboardContributor contributor : mContributorRegistry.getDashboardContributors()) {
             triggers.addAll(contributor.getRefreshTriggers());
         }
@@ -120,6 +140,7 @@ public class DashboardCmd implements ProviderDisposable {
                 // DAO queries are already module-agnostic SELECTs.
                 dashboardData.upcomingReminders = mItemReminderDao.findNextReminders(now, SAMPLE_LIMIT);
                 dashboardData.upcomingReminderCount = mItemReminderDao.countUpcomingReminders(now);
+                computeLocationRow(dashboardData);
                 mDashboardEmitter.onNext(dashboardData);
             } catch (Throwable throwable) {
                 mLogger.e(TAG, throwable.getMessage(), throwable);
@@ -129,6 +150,72 @@ public class DashboardCmd implements ProviderDisposable {
 
     public Flowable<DashboardData> getDashboardFlow() {
         return Flowable.fromObservable(mDashboardEmitter, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Computes the locations row: {@link DashboardData#locationCount} is the
+     * number of distinct locations holding at least one ACTIVE item
+     * ({@code countItemsByLocationIds} is active-only and simply omits
+     * empty locations - the active-only convention keeps it consistent with
+     * {@code totalItems}), the samples are the top-3 busiest locations'
+     * breadcrumb paths (count DESC, ties case-insensitively by name - the
+     * same NOCASE convention as the location listings), and
+     * {@link DashboardData#locationItemIds} is the deep-link set: every
+     * counted location expanded to its descendants (shared
+     * {@link ItemLocationPaths#expandWithDescendants}) resolved to ACTIVE
+     * item ids (findActiveItemIdsByLocationIds - active-only like the
+     * counts, so the deep-link can never pin archived rows into the
+     * active items list) NOW, while refresh is already on the executor
+     * thread, so the row's click handler never touches a DAO on the main
+     * thread. No-op (row stays empty/hidden) when there are no locations
+     * or no located items.
+     */
+    private void computeLocationRow(DashboardData dashboardData) {
+        List<ItemLocation> allLocations = mItemLocationDao.findAll();
+        if (allLocations.isEmpty()) {
+            return;
+        }
+        List<Long> allLocationIds = new ArrayList<>(allLocations.size());
+        Map<Long, ItemLocation> locationsById = new HashMap<>();
+        for (ItemLocation itemLocation : allLocations) {
+            allLocationIds.add(itemLocation.id);
+            locationsById.put(itemLocation.id, itemLocation);
+        }
+        // locations with no active items are absent from the result
+        List<ItemLocationItemCount> counts = mItemDao.countItemsByLocationIds(allLocationIds);
+        if (counts.isEmpty()) {
+            return;
+        }
+        counts.sort((a, b) -> {
+            if (a.itemCount != b.itemCount) {
+                // busiest first
+                return Integer.compare(b.itemCount, a.itemCount);
+            }
+            // tie: case-insensitive by name, nulls first (mirrors
+            // ItemLocation#compareTo's NOCASE listing convention)
+            ItemLocation locationA = locationsById.get(a.locationId);
+            ItemLocation locationB = locationsById.get(b.locationId);
+            String nameA = locationA == null ? null : locationA.name;
+            String nameB = locationB == null ? null : locationB.name;
+            if (nameA == null || nameB == null) {
+                return nameA == null && nameB == null ? 0
+                        : (nameA == null ? -1 : 1);
+            }
+            return String.CASE_INSENSITIVE_ORDER.compare(nameA, nameB);
+        });
+        dashboardData.locationCount = counts.size();
+        Map<Long, String> pathsById = ItemLocationPaths.buildPaths(allLocations);
+        List<Long> countedLocationIds = new ArrayList<>(counts.size());
+        int sampleLimit = Math.min(SAMPLE_LIMIT, counts.size());
+        for (int i = 0; i < counts.size(); i++) {
+            ItemLocationItemCount count = counts.get(i);
+            countedLocationIds.add(count.locationId);
+            if (i < sampleLimit) {
+                dashboardData.locationSamples.add(pathsById.get(count.locationId));
+            }
+        }
+        dashboardData.locationItemIds = mItemDao.findActiveItemIdsByLocationIds(
+                ItemLocationPaths.expandWithDescendants(allLocations, countedLocationIds));
     }
 
     @Override

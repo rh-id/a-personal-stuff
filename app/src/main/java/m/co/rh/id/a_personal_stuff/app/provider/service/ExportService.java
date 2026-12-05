@@ -55,12 +55,14 @@ import m.co.rh.id.a_personal_stuff.base.contributor.ModuleSpreadsheetSheet;
 import m.co.rh.id.a_personal_stuff.base.contributor.SpreadsheetJoinData;
 import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.FileHelper;
 import m.co.rh.id.a_personal_stuff.base.provider.component.ItemFileHelper;
+import m.co.rh.id.a_personal_stuff.base.util.ItemLocationPaths;
 import m.co.rh.id.apoi_spreadsheet.org.apache.poi.ss.usermodel.Cell;
 import m.co.rh.id.apoi_spreadsheet.org.apache.poi.ss.usermodel.CellStyle;
 import m.co.rh.id.apoi_spreadsheet.org.apache.poi.ss.usermodel.Font;
@@ -163,6 +165,7 @@ public class ExportService {
     private final Context mAppContext;
     private final FileHelper mFileHelper;
     private final ItemDao mItemDao;
+    private final ItemLocationDao mItemLocationDao;
     private final ItemFileHelper mItemFileHelper;
     private final ModuleContributorRegistry mContributorRegistry;
     private final int mImageBudget;
@@ -194,6 +197,7 @@ public class ExportService {
         mAppContext = provider.getContext().getApplicationContext();
         mFileHelper = provider.get(FileHelper.class);
         mItemDao = provider.get(ItemDao.class);
+        mItemLocationDao = provider.get(ItemLocationDao.class);
         mItemFileHelper = provider.get(ItemFileHelper.class);
         mContributorRegistry = provider.get(ModuleContributorRegistry.class);
         mImageBudget = imageBudget;
@@ -358,6 +362,15 @@ public class ExportService {
                     contributor.getRecords()));
         }
         int photosOmitted = countPhotosOmitted(itemStates);
+        // location breadcrumb paths (root → leaf joined " > ") for the
+        // detail pages' Location line: one findAll for the whole report,
+        // walked by the SHARED builder (ItemLocationPaths) so the PDF renders
+        // the exact same strings as the spreadsheet export's Location column
+        // and the in-app queries. A dangling item locationId simply misses
+        // the map and renders no line, matching the sheet's blank-cell
+        // tolerance.
+        Map<Long, String> locationPathsById =
+                ItemLocationPaths.buildPaths(mItemLocationDao.findAll());
 
         ReportWriter writer = new ReportWriter();
         File pdfFile;
@@ -377,7 +390,7 @@ public class ExportService {
                             R.string.export_pdf_report_progress_details,
                             index, itemStates.size());
                 }
-                writer.drawItemDetail(itemState, pdfContributorData);
+                writer.drawItemDetail(itemState, pdfContributorData, locationPathsById);
                 index++;
             }
             writer.finishLastPage();
@@ -452,6 +465,14 @@ public class ExportService {
                 addImageFileName(itemImagesByItemId, item.id, itemImage.fileName);
             }
         }
+        // location breadcrumb paths (root → leaf joined " > ") for the Items
+        // sheet's Location column: one findAll for the whole export, walked
+        // by the SHARED builder (ItemLocationPaths) so the sheet renders the
+        // exact same strings as the in-app queries. A dangling item
+        // locationId simply misses the map and exports as a blank cell,
+        // matching the import's dangling→null tolerance.
+        Map<Long, String> locationPathsById =
+                ItemLocationPaths.buildPaths(mItemLocationDao.findAll());
         SpreadsheetJoinData joinData = new SpreadsheetJoinData(itemMap);
 
         // Items sheet (:app-owned) plus every contributed sheet — derived at
@@ -468,7 +489,7 @@ public class ExportService {
             SpreadsheetWriter writer = new SpreadsheetWriter(progressListener, totalSheets, workbook);
 
             writer.writeItemsSheet(workbook, itemStates, itemTagsMap, itemImagesByItemId,
-                    includeArchived, 1);
+                    locationPathsById, includeArchived, 1);
             // module sheets in contributor registration order (usage,
             // purchase, maintenance, reminder, checklist) followed by each
             // contributor's own sheet order (checklist: Checklists, Checklist
@@ -568,6 +589,7 @@ public class ExportService {
             data.itemImages.addAll(state.getItemImages());
             data.itemTags.addAll(state.getItemTags());
         }
+        data.itemLocations.addAll(mItemLocationDao.findAll());
         return data;
     }
 
@@ -1101,21 +1123,24 @@ public class ExportService {
         }
 
         /**
-         * Draws one item's detail block: the identity heading + tags, then
-         * ALL of the item's photos as a thumbnail grid, then the full
-         * description as a prominent wrapped block, then the valuation/stats
-         * lines. Photos come from the existing thumbnail files; a missing
-         * thumbnail falls back to the full image (decoded down with
-         * inSampleSize); a missing file renders as a placeholder box. Each
-         * photo position is budget-checked right before it is drawn (see the
-         * createReportPdf memory strategy).
+         * Draws one item's detail block: the identity heading + tags, the
+         * location breadcrumb (when the item is located), then ALL of the
+         * item's photos as a thumbnail grid, then the full description as a
+         * prominent wrapped block, then the valuation/stats lines. Photos
+         * come from the existing thumbnail files; a missing thumbnail falls
+         * back to the full image (decoded down with inSampleSize); a missing
+         * file renders as a placeholder box. Each photo position is
+         * budget-checked right before it is drawn (see the createReportPdf
+         * memory strategy).
          */
-        void drawItemDetail(ItemState itemState, List<PdfContributorData> pdfContributorData) {
+        void drawItemDetail(ItemState itemState, List<PdfContributorData> pdfContributorData,
+                            Map<Long, String> locationPathsById) {
             Item item = itemState.getItem();
             // Reserve the block's space first when it can fit on one page at
             // all, so an item never starts at the very bottom; taller blocks
             // flow across pages piece by piece instead.
-            float blockHeight = measureDetailBlockHeight(itemState, pdfContributorData);
+            float blockHeight = measureDetailBlockHeight(itemState, pdfContributorData,
+                    locationPathsById);
             ensureSpace(Math.min(blockHeight, USABLE_HEIGHT));
 
             // reserve the spacer + the full name band so the heading can
@@ -1131,6 +1156,17 @@ public class ExportService {
                 ensureSpace(18f);
                 mCanvas.drawText(tags, MARGIN, rowBaseline(mCursorY, mTagPaint), mTagPaint);
                 mCursorY += 18f;
+            }
+
+            // location line right under the tags (sibling text-line format,
+            // same breadcrumb strings the XLSX Location column renders);
+            // skipped when the item is unlocated or its location row is gone
+            // (dangling location_id - the map lookup misses it)
+            if (item.locationId != null) {
+                String locationPath = locationPathsById.get(item.locationId);
+                if (locationPath != null && !locationPath.isEmpty()) {
+                    drawTextLine(mAppContext.getString(R.string.report_location, locationPath));
+                }
             }
 
             // The photo grid must NOT precede the name: photos drawn at the
@@ -1171,7 +1207,8 @@ public class ExportService {
         }
 
         private float measureDetailBlockHeight(ItemState itemState,
-                List<PdfContributorData> pdfContributorData) {
+                List<PdfContributorData> pdfContributorData,
+                Map<Long, String> locationPathsById) {
             Item item = itemState.getItem();
             int imageRows = 0;
             List<ItemImage> itemImages = itemState.getItemImages();
@@ -1187,6 +1224,14 @@ public class ExportService {
             float height = imageRows * (THUMB_HEIGHT + THUMB_GAP) + 28f;
             if (itemState.getItemTags() != null && !itemState.getItemTags().isEmpty()) {
                 height += 18f;
+            }
+            // the location line budgets like the sibling drawTextLine stats
+            // (14f), conditioned on exactly what the draw path emits
+            if (item.locationId != null) {
+                String locationPath = locationPathsById.get(item.locationId);
+                if (locationPath != null && !locationPath.isEmpty()) {
+                    height += 14f;
+                }
             }
             if (item.description != null && !item.description.trim().isEmpty()) {
                 StaticLayout layout = buildDescriptionLayout(item.description);
@@ -1577,12 +1622,20 @@ public class ExportService {
          * which rows are WRITTEN: when false archived rows are skipped (the
          * join maps built by the caller stay unfiltered, so module sheets
          * still resolve archived names); when true every row is written and
-         * an "Archived" column (1/0) is APPENDED LAST so consumers parsing
-         * the historical column layout are unaffected.
+         * an "Archived" column (1/0) is APPENDED LAST. Positional contract
+         * for Items-sheet parsers: columns 0-11 keep their historical
+         * layout, but the Location column at index 12 (before the trailing
+         * Archived column) is a NEW column consumers parsing the sheet
+         * positionally must account for. It renders the item's location
+         * breadcrumb ("Kitchen > Fridge", the shared
+         * {@link ItemLocationPaths} format) or stays blank for an unlocated
+         * item (a dangling locationId misses the caller's path map and is
+         * blank too, matching the import tolerance).
          */
         private void writeItemsSheet(SXSSFWorkbook workbook, List<ItemState> itemStates,
                                      Map<Long, String> itemTagsMap,
                                      Map<Long, String> itemImagesByItemId,
+                                     Map<Long, String> locationPathsById,
                                      boolean includeArchived, int sheetIndex) {
             emitSheetProgress(sheetIndex);
             Sheet sheet = workbook.createSheet(SHEET_ITEMS);
@@ -1599,6 +1652,7 @@ public class ExportService {
                     mAppContext.getString(R.string.header_updated_date_time),
                     mAppContext.getString(R.string.header_tags),
                     mAppContext.getString(R.string.header_images),
+                    mAppContext.getString(R.string.header_locations),
             };
             if (includeArchived) {
                 headers = Arrays.copyOf(headers, headers.length + 1);
@@ -1606,6 +1660,7 @@ public class ExportService {
             }
             int[] columnChars = writeHeaderRow(sheet, mHeaderStyle, headers);
             int archivedColumn = includeArchived ? headers.length - 1 : -1;
+            int locationColumn = 12;
             int rowIndex = 1;
             for (ItemState itemState : itemStates) {
                 Item item = itemState.getItem();
@@ -1631,6 +1686,10 @@ public class ExportService {
                         writeStringCell(row, 10, itemTagsMap.get(item.id)));
                 columnChars[11] = Math.max(columnChars[11],
                         writeStringCell(row, 11, itemImagesByItemId.get(item.id)));
+                String locationPath = item.locationId == null
+                        ? null : locationPathsById.get(item.locationId);
+                columnChars[locationColumn] = Math.max(columnChars[locationColumn],
+                        writeStringCell(row, locationColumn, locationPath));
                 if (archivedColumn >= 0) {
                     columnChars[archivedColumn] = Math.max(columnChars[archivedColumn],
                             writeAmountCell(row, archivedColumn, item.archived ? 1 : 0));

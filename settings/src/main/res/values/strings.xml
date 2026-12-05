@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Backup folder set</string>
     <string name="auto_backup_last_success">Last backup: %s</string>
     <string name="auto_backup_last_failure">Backup failed: %s</string>
+    <string name="manage_locations">Manage locations</string>
 </resources>

@@ -62,6 +62,7 @@
     <string name="expired_">Aegunud: %s</string>
     <string name="error_please_select_item">Viga, palun vali ese</string>
     <string name="title_sort">Sorteeri</string>
+    <string name="title_filter">Filtreeri</string>
     <string name="title_view_mode">Vaaterežiim</string>
     <string name="title_view_mode_detailed">Lülitu üksikasjalikule vaatele</string>
     <string name="title_view_mode_compact">Lülitu kompaktsele vaatele</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Uuenduskuupäev kahanev</string>
     <string name="sort_by_created_date_time_asc">Loomiskuupäev kasvav</string>
     <string name="sort_by_created_date_time_desc">Loomiskuupäev kahanev</string>
+    <string name="sort_by_tag_asc">Silt kasvav</string>
+    <string name="sort_by_tag_desc">Silt kahanev</string>
     <string name="export_data">Ekspordi andmed</string>
     <string name="import_data">Impordi andmed</string>
     <string name="share_backup_file">Jaga varundusfaili</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Aegub: %1$s</string>
     <string name="report_created">Loodud: %1$s</string>
+    <string name="report_location">Asukoht: %1$s</string>
     <string name="report_photo_omitted">(foto jäeti välja — pildilimiit on saavutatud)</string>
     <string name="report_includes_archived">Sisaldab arhiveeritud esemeid</string>
     <string name="report_archived_suffix">arhiveeritud</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Madal laoseis</string>
     <string name="dashboard_expired_label">Aegunud</string>
     <string name="dashboard_expiring_soon_label">Aegub peagi</string>
+    <string name="dashboard_locations_label">Asukohad</string>
     <string name="dashboard_low_stock_item_">%1$s (min %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Tulevasi meeldetuletusi pole</string>
     <string name="dashboard_upcoming_reminders_">%1$d tulemas</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Aegub (%1$d)</string>
     <string name="filter_label_low_stock">Madal laoseis (%1$d)</string>
     <string name="filter_label_inventory_alerts">Laoseisu hoiatused (%1$d)</string>
+    <string name="filter_label_locations">Asukohad (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filtreeri elemente</string>
+    <string name="select_all">Vali kõik</string>
+    <string name="clear">Tühjenda</string>
+    <string name="no_tags">Silte veel pole</string>
+    <string name="filter_match_all_tags">Sobita kõik sildid</string>
+    <string name="header_locations">Asukohad</string>
+    <string name="form_location">Asukoht</string>
+    <string name="title_locations">Asukohad</string>
+    <string name="add_root_location">Lisa juurasukoht</string>
+    <string name="add_sublocation">Lisa alamasukoht</string>
+    <string name="rename">Nimeta ümber</string>
+    <string name="confirm_delete_location_">Kustutada %1$s? %2$d element selles jääb ilma asukohata ja alamasukohad tõusevad ühe taseme võrra üles.</string>
+    <string name="no_locations">Asukohti veel pole</string>
+    <string name="no_location">Ilma asukohata</string>
+    <string name="success_adding_location">Asukoht lisatud</string>
+    <string name="success_deleting_location">Asukoht kustutatud</string>
+    <string name="success_updating_location">Asukoht uuendatud</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Ostunimekiri</string>

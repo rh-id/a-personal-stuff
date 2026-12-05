@@ -1,6 +1,7 @@
 package m.co.rh.id.a_personal_stuff.app.provider.command;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -20,11 +21,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
@@ -49,6 +53,7 @@ public class PagedItemCmdTest {
     private ExecutorService mExecutorService;
     private Provider mProvider;
     private ItemDao mItemDao;
+    private ItemLocationDao mItemLocationDao;
 
     @Before
     public void setUp() {
@@ -56,6 +61,7 @@ public class PagedItemCmdTest {
         mDb = Room.inMemoryDatabaseBuilder(mContext, AppDatabase.class)
                 .allowMainThreadQueries().build();
         mItemDao = mDb.itemDao();
+        mItemLocationDao = mDb.itemLocationDao();
         mExecutorService = new DirectExecutorService();
         mProvider = Provider.createProvider(mContext, new TestProviderModule());
     }
@@ -199,11 +205,38 @@ public class PagedItemCmdTest {
                 pagedItemCmd.getAllItems().get(0).getItemId());
     }
 
+    @Test
+    public void itemIdsFilterDropsArchivedMatchesInActiveMode() {
+        // defense-in-depth for the deep-link pin: the producers (alert
+        // rows, dashboard locations row) are active-only by contract, but
+        // the loadItems() post-filter must keep the branch honest if a
+        // future producer hands over an id set that still contains an
+        // archived row (same leak shape as the tag/location filter unions)
+        ItemState active = insertItem("Milk", null);
+        ItemState archived = insertItem("Archived Milk", null);
+        archiveItem(archived);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Arrays.asList(
+                active.getItemId(), archived.getItemId()));
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
     private ItemState insertItem(String name, String tag) {
+        return insertItem(name, tag, null);
+    }
+
+    private ItemState insertItem(String name, String tag, ItemLocation itemLocation) {
         ItemState itemState = new ItemState();
         Item item = new Item();
         item.name = name;
         item.amount = 1;
+        if (itemLocation != null) {
+            item.locationId = itemLocation.id;
+        }
         itemState.updateItem(item);
         if (tag != null) {
             ItemTag itemTag = new ItemTag();
@@ -212,6 +245,308 @@ public class PagedItemCmdTest {
         }
         mItemDao.insertItem(itemState);
         return itemState;
+    }
+
+    // tag filter tests (PagedItemCmd#setFilterTags)
+
+    private Set<String> resultNames(PagedItemCmd pagedItemCmd) {
+        Set<String> names = new HashSet<>();
+        for (ItemState itemState : pagedItemCmd.getAllItems()) {
+            names.add(itemState.getItemName());
+        }
+        return names;
+    }
+
+    @Test
+    public void tagOnlyFilterLoadsUnionOfTagMatches() {
+        // OR semantics: an item matches when it carries ANY selected tag
+        insertItem("Milk", "beans");
+        insertItem("Sardines", "beans");
+        insertItem("Pasta", "rice");
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.refresh();
+
+        assertEquals(3, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList("Milk", "Sardines", "Pasta")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void searchWithinTagFilterKeepsOnlyTagMatches() {
+        // "Ricebeans" matches the text query by name but carries no selected
+        // tag: a search within tag-filtered mode must drop it
+        insertItem("Beans", "beans");
+        insertItem("Sardines", "beans");
+        insertItem("Ricebeans", "rice");
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+        pagedItemCmd.search("beans");
+
+        assertEquals(new HashSet<>(Arrays.asList("Beans", "Sardines")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void tagFilterWithItemIdsFilterIntersectsTheSets() {
+        insertItem("Milk", "beans");
+        ItemState sardines = insertItem("Sardines", "beans");
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(sardines.getItemId()));
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+
+        // both filters are AND-ed: only ids that are filtered AND tagged
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Sardines", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void tagFilterWithItemIdsFilterEmptyIntersectionEmitsEmptyList() {
+        ItemState milk = insertItem("Milk", null);
+        insertItem("Sardines", "beans");
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(milk.getItemId()));
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+
+        // the tag union and the id filter share no item; the empty result
+        // must short-circuit before any Room IN () (which throws on empty)
+        assertTrue(pagedItemCmd.getAllItems().isEmpty());
+    }
+
+    @Test
+    public void tagFilterDropsArchivedTagMatchesInActiveMode() {
+        // regression for the tag-filter leak: findItemIdsByTags has no
+        // archive filter, so the archived "Beans" row enters the id union via
+        // its tag; the post-filter must drop it from the ACTIVE results
+        insertItem("Beans", "beans");
+        archiveItem(insertItem("Archived Beans", "beans"));
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Beans", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void searchWithTagFilterInArchivedModeKeepsOnlyArchivedMatches() {
+        // mirrored leak: the ACTIVE "Beans" row matches the same tag union
+        // but must not surface in ARCHIVED results
+        insertItem("Beans", "beans");
+        archiveItem(insertItem("Archived Beans", "beans"));
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setArchivedOnly(true);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.search("beans");
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Archived Beans", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void tagFilteredLoadIgnoresThePageLimit() {
+        // 150 tagged items: like the id filter, the tag filter serves the
+        // whole user-scoped set regardless of the initial 100-item page
+        for (int i = 0; i < 150; i++) {
+            insertItem("Item " + i, "bulk");
+        }
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("bulk"));
+        pagedItemCmd.refresh();
+
+        assertEquals(150, pagedItemCmd.getAllItems().size());
+    }
+
+    @Test
+    public void clearingTagFilterRestoresFullList() {
+        insertItem("Beans", "beans");
+        insertItem("Milk", null);
+        insertItem("Bread", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+
+        pagedItemCmd.setFilterTags(null);
+        pagedItemCmd.refresh();
+
+        assertEquals(3, pagedItemCmd.getAllItems().size());
+    }
+
+    // location filter tests (PagedItemCmd#setFilterLocationIds)
+
+    private ItemLocation insertLocation(String name, Long parentLocationId) {
+        ItemLocation itemLocation = new ItemLocation();
+        itemLocation.name = name;
+        itemLocation.parentLocationId = parentLocationId;
+        mItemLocationDao.insertLocation(itemLocation);
+        return itemLocation;
+    }
+
+    @Test
+    public void locationOnlyFilterLoadsUnionOfMatches() {
+        // OR semantics: an item matches when it sits in ANY selected
+        // location
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        insertItem("Milk", null, kitchen);
+        insertItem("Drill", null, garage);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Arrays.asList(kitchen.id, garage.id));
+        pagedItemCmd.refresh();
+
+        assertEquals(2, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList("Milk", "Drill")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void locationFilterIncludesDescendantItems() {
+        // filtering by "Kitchen" must also match items filed under
+        // "Kitchen > Fridge" - the selected ids are expanded down the tree
+        // at query time
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation fridge = insertLocation("Fridge", kitchen.id);
+        insertItem("Ice cream", null, fridge);
+        insertItem("Bread", null, kitchen);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.refresh();
+
+        assertEquals(2, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList("Ice cream", "Bread")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void searchWithinLocationFilter() {
+        // a text search within location-filtered mode cannot escape the
+        // selected locations' subtree
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        insertItem("Milk", null, kitchen);
+        insertItem("Milk", null, garage);
+        insertItem("Milky Way poster", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.refresh();
+        pagedItemCmd.search("milk");
+
+        // both garage "Milk" and the unlocated "Milky Way poster" match the
+        // text query; only the kitchen one survives
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals(kitchen.id,
+                pagedItemCmd.getAllItems().get(0).getItem().locationId);
+    }
+
+    @Test
+    public void tagAndLocationFiltersIntersect() {
+        // different filter types narrow (AND) while choices within one
+        // type widen (OR): only items BOTH tagged AND located match
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        insertItem("Milk", "beans", kitchen);
+        insertItem("Bread", "beans", garage);
+        insertItem("Pasta", "rice", kitchen);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.refresh();
+
+        // tag OR-union = {Milk, Bread, Pasta}; location OR-union =
+        // {Milk, Pasta}; intersecting them keeps {Milk, Pasta} - Bread is
+        // tagged but sits in the garage
+        assertEquals(new HashSet<>(Arrays.asList("Milk", "Pasta")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void tagLocationItemIdsTripleIntersect() {
+        // all three active filters at once: the deep-link id set pins the
+        // outer boundary and tags + locations intersect it
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        ItemState milk = insertItem("Milk", "beans", kitchen);
+        insertItem("Sardines", "beans", garage);
+        insertItem("Pasta", "rice", kitchen);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(milk.getItemId()));
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void locationFilterEmptyIntersectionEmitsEmptyList() {
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemState milk = insertItem("Milk", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(milk.getItemId()));
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.refresh();
+
+        // the location union and the id filter share no item; the empty
+        // result must short-circuit before any Room IN () (which throws
+        // on an empty collection)
+        assertTrue(pagedItemCmd.getAllItems().isEmpty());
+    }
+
+    @Test
+    public void locationFilterDropsArchivedMatchesInActiveMode() {
+        // findItemIdsByLocationIds has no archive filter (same contract as
+        // findItemIdsByTags), so the archived row enters the id union via
+        // its location; the post-filter must drop it from ACTIVE results
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        insertItem("Milk", null, kitchen);
+        archiveItem(insertItem("Archived Milk", null, kitchen));
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void clearingLocationFilterRestoresFullList() {
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        insertItem("Milk", null, kitchen);
+        insertItem("Bread", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.refresh();
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+
+        pagedItemCmd.setFilterLocationIds(null);
+        pagedItemCmd.refresh();
+
+        assertEquals(2, pagedItemCmd.getAllItems().size());
     }
 
     private void archiveItem(ItemState itemState) {
@@ -285,6 +620,228 @@ public class PagedItemCmdTest {
         assertEquals("Archived Beans", pagedItemCmd.getAllItems().get(0).getItemName());
     }
 
+    @Test
+    public void searchAppliesPageLimitAfterArchiveFilter() {
+        // 105 active matches exceed the initial 100-item page, plus 5
+        // archived matches that enter the union via the TAG leg
+        // (searchItem is active-only, so an archived row cannot match by
+        // name in active mode). The page limit must apply AFTER the
+        // archive post-filter: exactly 100 VISIBLE results, all
+        // non-archived. The former fetch applied the SQL LIMIT before
+        // the post-filter, so the archived rows crowded visible rows out
+        // of the SQL window and silently shrank the page below the limit
+        // (archiving bumps updated_date_time, so under the default
+        // composite order the archived rows sort into the first 100).
+        for (int i = 0; i < 105; i++) {
+            insertItem("Bulk " + i, "bulk");
+        }
+        for (int i = 0; i < 5; i++) {
+            archiveItem(insertItem("Bulk archived " + i, "bulk"));
+        }
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("bulk");
+
+        assertEquals(100, pagedItemCmd.getAllItems().size());
+        for (ItemState itemState : pagedItemCmd.getAllItems()) {
+            assertFalse("the page must hold only visible results after the limit",
+                    itemState.isArchived());
+        }
+    }
+
+    // location-name search tests (the search union's third leg:
+    // ItemLocationDao#searchItemLocation expanded to descendants)
+
+    @Test
+    public void searchByLocationNameMatchesItemsInMatchedLocations() {
+        // searching "Kitchen" must find the items sitting in a location
+        // NAMED "Kitchen" (nothing matches by name/description/barcode
+        // here - only the location-name leg can match)
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        insertItem("Milk", null, kitchen);
+        insertItem("Drill", null, garage);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("kitchen");
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void locationNameSearchIncludesDescendantItems() {
+        // searching "Kitchen" expands to Kitchen's descendants, so the item
+        // filed under "Kitchen > Fridge" is found too
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation fridge = insertLocation("Fridge", kitchen.id);
+        insertItem("Ice cream", null, fridge);
+        insertItem("Bread", null, kitchen);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("kitchen");
+
+        assertEquals(2, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList("Ice cream", "Bread")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void locationNameSearchUnionsWithTagAndTextMatches() {
+        // three legs at once: "Fridge magnet" matches by NAME, "Sardines"
+        // carries the TAG "fridge", and "Ice cream" sits IN the "Fridge"
+        // location - the union must admit all three
+        ItemLocation fridge = insertLocation("Fridge", null);
+        insertItem("Fridge magnet", null);
+        insertItem("Sardines", "fridge");
+        insertItem("Ice cream", null, fridge);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("fridge");
+
+        assertEquals(3, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList(
+                        "Fridge magnet", "Sardines", "Ice cream")),
+                resultNames(pagedItemCmd));
+    }
+
+    @Test
+    public void locationNameSearchRespectsItemIdsFilter() {
+        // a location-name search within filtered mode cannot escape the
+        // filtered item set (same retention chain as the tag/text legs)
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemState milk = insertItem("Milk", null, kitchen);
+        insertItem("Drill", null, kitchen);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(milk.getItemId()));
+        pagedItemCmd.refresh();
+        pagedItemCmd.search("kitchen");
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void locationNameSearchDropsArchivedInActiveMode() {
+        // searchItemLocation has no archive filter (locations have no
+        // archive column), so the archived row enters the id union via its
+        // location; the post-filter must drop it from the ACTIVE results
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        insertItem("Milk", null, kitchen);
+        archiveItem(insertItem("Archived Milk", null, kitchen));
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("kitchen");
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    // match-all (AND) tag filter tests (PagedItemCmd#setFilterTagsMatchAll)
+
+    @Test
+    public void matchAllTagsIntersectsPerTagIdSets() {
+        // AND semantics: an item must carry EVERY selected tag; "Sardines"
+        // is the only one holding both
+        insertItem("Milk", "beans");
+        insertItemWithTags("Sardines", Arrays.asList("beans", "rice"));
+        insertItem("Pasta", "rice");
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.setFilterTagsMatchAll(true);
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Sardines", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void matchAllTagsWithNoCommonItemsEmitsEmptyList() {
+        // the per-tag sets share no item; the empty intersection must
+        // short-circuit before any Room IN () (which throws on empty)
+        insertItem("Milk", "beans");
+        insertItem("Pasta", "rice");
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.setFilterTagsMatchAll(true);
+        pagedItemCmd.refresh();
+
+        assertTrue(pagedItemCmd.getAllItems().isEmpty());
+    }
+
+    @Test
+    public void matchAllTagsCombinesWithLocationAndIdsFilters() {
+        // match-all tags still intersect the other filter types: only
+        // "Milk" is tagged with BOTH selected tags AND sits in the kitchen
+        // AND is inside the deep-link id set
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        ItemState milk = insertItemWithTags("Milk", Arrays.asList("beans", "rice"), kitchen);
+        insertItemWithTags("Sardines", Arrays.asList("beans", "rice"), garage);
+        insertItem("Pasta", "beans", kitchen);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(Collections.singletonList(milk.getItemId()));
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.setFilterTagsMatchAll(true);
+        pagedItemCmd.refresh();
+
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Milk", pagedItemCmd.getAllItems().get(0).getItemName());
+    }
+
+    @Test
+    public void orModeStillUnions() {
+        // guard for the default: with match-all OFF the tag filter keeps
+        // its OR-union semantics (the same data the AND tests use)
+        insertItem("Milk", "beans");
+        insertItemWithTags("Sardines", Arrays.asList("beans", "rice"));
+        insertItem("Pasta", "rice");
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+        pagedItemCmd.refresh();
+
+        assertEquals(3, pagedItemCmd.getAllItems().size());
+        assertEquals(new HashSet<>(Arrays.asList("Milk", "Sardines", "Pasta")),
+                resultNames(pagedItemCmd));
+    }
+
+    private ItemState insertItemWithTags(String name, List<String> tags) {
+        return insertItemWithTags(name, tags, null);
+    }
+
+    private ItemState insertItemWithTags(String name, List<String> tags,
+                                         ItemLocation itemLocation) {
+        ItemState itemState = new ItemState();
+        Item item = new Item();
+        item.name = name;
+        item.amount = 1;
+        if (itemLocation != null) {
+            item.locationId = itemLocation.id;
+        }
+        itemState.updateItem(item);
+        if (tags != null && !tags.isEmpty()) {
+            List<ItemTag> itemTags = new ArrayList<>();
+            for (String tag : tags) {
+                ItemTag itemTag = new ItemTag();
+                itemTag.tag = tag;
+                itemTags.add(itemTag);
+            }
+            itemState.updateItemTags(itemTags);
+        }
+        mItemDao.insertItem(itemState);
+        return itemState;
+    }
+
     private class TestProviderModule implements ProviderModule {
         @Override
         public void provides(ProviderRegistry providerRegistry, Provider provider) {
@@ -293,6 +850,7 @@ public class PagedItemCmdTest {
             providerRegistry.register(ExecutorService.class, () -> mExecutorService);
             providerRegistry.register(ILogger.class, NoOpLogger::new);
             providerRegistry.register(ItemDao.class, () -> mItemDao);
+            providerRegistry.register(ItemLocationDao.class, () -> mItemLocationDao);
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.room.Room;
 import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.a_personal_stuff.base.dao.AndroidNotificationDao;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.repository.AndroidNotificationRepo;
 import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
 import m.co.rh.id.a_personal_stuff.base.room.DbMigration;
@@ -42,6 +43,8 @@ public class DatabaseProviderModule implements ProviderModule {
                 .androidNotificationDao());
         providerRegistry.registerAsync(ItemDao.class, () -> provider.get(AppDatabase.class)
                 .itemDao());
+        providerRegistry.registerAsync(ItemLocationDao.class, () -> provider.get(AppDatabase.class)
+                .itemLocationDao());
 
         providerRegistry.registerLazy(AndroidNotificationRepo.class, () ->
                 new AndroidNotificationRepo(provider));

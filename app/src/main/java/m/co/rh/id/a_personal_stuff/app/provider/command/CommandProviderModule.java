@@ -31,6 +31,9 @@ public class CommandProviderModule implements ProviderModule {
         providerRegistry.registerLazy(NewItemImageCmd.class, () -> new NewItemImageCmd(provider));
         providerRegistry.registerLazy(DeleteItemTagCmd.class, () -> new DeleteItemTagCmd(provider));
         providerRegistry.registerLazy(NewItemTagCmd.class, () -> new NewItemTagCmd(provider));
+        providerRegistry.registerLazy(NewItemLocationCmd.class, () -> new NewItemLocationCmd(provider));
+        providerRegistry.registerLazy(UpdateItemLocationCmd.class, () -> new UpdateItemLocationCmd(provider));
+        providerRegistry.registerLazy(DeleteItemLocationCmd.class, () -> new DeleteItemLocationCmd(provider));
         providerRegistry.registerLazy(ExportCmd.class, () -> new ExportCmd(provider));
         providerRegistry.registerLazy(ExportSpreadsheetCmd.class, () -> new ExportSpreadsheetCmd(provider));
         providerRegistry.registerLazy(ExportPdfReportCmd.class, () -> new ExportPdfReportCmd(provider));

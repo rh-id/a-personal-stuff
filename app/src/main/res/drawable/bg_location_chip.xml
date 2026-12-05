@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pill background for the item-card location label (a wrapping
+     TextView, not a Material Chip — see item_item.xml). Replicates the
+     default Material chip background, which is a 12%-alpha onSurface
+     overlay (see mtrl_chip_background_color in the Material library):
+     #1F000000 in light, #1FFFFFFF in night, applied over the card
+     surface exactly like the chip's own translucent background. The
+     day/night pair lives in values/colors.xml + values-night/colors.xml
+     (@color/location_chip_background), mirroring the existing
+     dashboard_divider pattern. An android:alpha on this shape was not
+     used because shape-drawable alpha inflation requires API 24+
+     (minSdk is 21). The 16dp radius reads as a pill on the single-line
+     case and as a rounded card when the breadcrumb wraps. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/location_chip_background" />
+    <corners android:radius="16dp" />
+</shape>

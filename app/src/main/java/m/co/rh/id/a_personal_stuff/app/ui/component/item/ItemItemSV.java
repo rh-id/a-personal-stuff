@@ -3,6 +3,7 @@ package m.co.rh.id.a_personal_stuff.app.ui.component.item;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.os.ConfigurationCompat;
 
 import com.google.android.material.button.MaterialButton;
@@ -34,6 +36,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 
@@ -46,6 +49,7 @@ import m.co.rh.id.a_personal_stuff.R;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemStockMovementsPage;
 import m.co.rh.id.a_personal_stuff.base.constants.Routes;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.IStatefulViewProvider;
@@ -124,6 +128,13 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
     private transient OnItemDeleteClicked mOnItemDeleteClicked;
     private transient OnItemDuplicateClicked mOnItemDuplicateClicked;
     private transient OnItemArchiveClicked mOnItemArchiveClicked;
+    /**
+     * The hosting list's id→breadcrumb map for the location badge, handed
+     * down via {@link #setLocationPaths(Map)} (ItemListSV → adapter → this,
+     * like the other view data). Null until the first fetch lands - the
+     * badge then falls back to the location's own name.
+     */
+    private transient Map<Long, String> mLocationPaths;
 
     public ItemItemSV() {
         this(false);
@@ -141,6 +152,20 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
 
     public void setCompact(boolean compact) {
         mCompact.onNext(compact);
+    }
+
+    /**
+     * Hands the id→breadcrumb map down (ItemListSV → adapter → this) and
+     * re-publishes the current item so already-bound rows re-render with the
+     * fresh paths - the same re-publish trick the compact switch uses
+     * (cheap: the subscribe block mostly does setText).
+     */
+    public void setLocationPaths(Map<Long, String> locationPaths) {
+        mLocationPaths = locationPaths;
+        ItemState current = mItemState.getValue();
+        if (current != null) {
+            mItemState.onNext(current);
+        }
     }
 
     public boolean isCompact() {
@@ -212,6 +237,13 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         Button lendingCountButton = rootLayout.findViewById(R.id.button_lending_count);
         lendingCountButton.setOnClickListener(this);
         ViewGroup tagDisplayContainer = rootLayout.findViewById(R.id.container_tag_display);
+        // Chip-styled wrapping TextView (see item_item.xml), NOT a Material
+        // Chip: Material Chips are single-line by design and would ellipsize
+        // long location breadcrumbs mid-path. Still a direct child of the
+        // ConstraintLayout under the same id, so the compact ConstraintSet
+        // keeps hiding it by id and both layout constraints stay intact.
+        TextView locationDisplayText =
+                rootLayout.findViewById(R.id.container_location_display);
 
         // Apply the matching constraints whenever the mode changes (and once on
         // bind, since the subject replays its current value to new subscribers).
@@ -363,9 +395,62 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
                                         chip.setText(itemTag.tag);
                                         tagDisplayContainer.addView(chip);
                                     }
-                                    tagDisplayContainer.setVisibility(View.VISIBLE);
-                                } else {
+                                }
+                                // Tags and location live in separate dedicated rows
+                                // (product decision: keeps tags visually separate from
+                                // the location and gives long breadcrumbs the full row
+                                // width instead of sharing one wrapped chip line), so
+                                // their visibility is two independent decisions: tag
+                                // row iff the item has tags, location row iff the item
+                                // has a location. Both rows are detailed-only: the
+                                // compact ConstraintSet hides them, and the re-publish
+                                // after ConstraintSet.applyTo (see
+                                // createView_onCompactChanged) re-applies this
+                                // data-driven visibility on every mode switch, so a
+                                // previously-shown row cannot leak into compact cards.
+                                if (itemTags.isEmpty()) {
                                     tagDisplayContainer.setVisibility(View.GONE);
+                                } else {
+                                    tagDisplayContainer.setVisibility(View.VISIBLE);
+                                }
+                                ItemLocation itemLocation = itemState.getItemLocation();
+                                if (itemLocation != null) {
+                                    // Chip-styled wrapping TextView instead of a
+                                    // Material Chip (user decision): Material Chips
+                                    // are single-line by design and ellipsize long
+                                    // breadcrumbs ("...L1…"); this label must wrap
+                                    // to additional lines. Pill background, place
+                                    // icon and body text scale live in
+                                    // item_item.xml + bg_location_chip.xml; here we
+                                    // only bind text, tint and visibility. The path
+                                    // comes from the list-scoped id→breadcrumb map;
+                                    // until that map has loaded (or when it is
+                                    // missing the entry) the location's own name
+                                    // is the fallback.
+                                    String locationPath = mLocationPaths == null
+                                            ? null : mLocationPaths.get(itemLocation.id);
+                                    locationDisplayText.setText(locationPath != null
+                                            ? locationPath : itemLocation.name);
+                                    // day/night-aware icon tint (the drawable
+                                    // itself is untinted). TextView
+                                    // .setCompoundDrawableTintList is API 23+ and
+                                    // minSdk is 21, so the icon is tinted directly:
+                                    // mutate() so other cards' shared constant state
+                                    // is untouched, wrap() so the tint applies on
+                                    // all supported APIs.
+                                    Drawable placeIcon = ContextCompat.getDrawable(
+                                            activity, R.drawable.ic_place_black).mutate();
+                                    placeIcon = DrawableCompat.wrap(placeIcon);
+                                    DrawableCompat.setTintList(placeIcon,
+                                            ContextCompat.getColorStateList(
+                                                    activity,
+                                                    m.co.rh.id.a_personal_stuff.base.R.color.daynight_black_white));
+                                    locationDisplayText
+                                            .setCompoundDrawablesRelativeWithIntrinsicBounds(
+                                                    placeIcon, null, null, null);
+                                    locationDisplayText.setVisibility(View.VISIBLE);
+                                } else {
+                                    locationDisplayText.setVisibility(View.GONE);
                                 }
                             }
                             // Archive state drives the archive button's icon (archive

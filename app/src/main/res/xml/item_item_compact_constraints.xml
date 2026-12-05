@@ -84,4 +84,7 @@
     <Constraint
         android:id="@+id/container_tag_display"
         android:visibility="gone" />
+    <Constraint
+        android:id="@+id/container_location_display"
+        android:visibility="gone" />
 </ConstraintSet>

@@ -120,4 +120,46 @@ public class AppDatabaseMigrationTest {
             assertEquals("3017620422003", cursor.getString(0));
         }
     }
+
+    @Test
+    public void migrate4To5CreatesItemLocationAndAddsLocationId() throws IOException {
+        SupportSQLiteDatabase db = mMigrationTestHelper.createDatabase(TEST_DB, 4);
+        ContentValues values = new ContentValues();
+        values.put("id", 1L);
+        values.put("name", "v4 item");
+        values.put("amount", 1);
+        values.put("archived", 0);
+        values.put("created_date_time", System.currentTimeMillis());
+        values.put("updated_date_time", System.currentTimeMillis());
+        db.insert("item", SQLiteDatabase.CONFLICT_FAIL, values);
+        db.close();
+
+        // validates the migrated schema against the exported 5.json as well
+        SupportSQLiteDatabase migrated = mMigrationTestHelper.runMigrationsAndValidate(
+                TEST_DB, 5, true, DbMigration.MIGRATION_4_5);
+        mMigrationTestHelper.closeWhenFinished(migrated);
+
+        // legacy rows must land on the default: no location (null)
+        try (Cursor cursor = migrated.query("SELECT location_id FROM item WHERE id = 1")) {
+            assertTrue(cursor.moveToFirst());
+            assertTrue(cursor.isNull(0));
+        }
+        // the new table must be usable right away: insert + read a location
+        ContentValues locationValues = new ContentValues();
+        locationValues.put("id", 1L);
+        locationValues.put("name", "Garage");
+        locationValues.put("parent_location_id", (Integer) null);
+        locationValues.put("created_date_time", System.currentTimeMillis());
+        migrated.insert("item_location", SQLiteDatabase.CONFLICT_FAIL, locationValues);
+        try (Cursor cursor = migrated.query("SELECT name FROM item_location WHERE id = 1")) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("Garage", cursor.getString(0));
+        }
+        // and item.location_id must reference it (writable/readable)
+        migrated.execSQL("UPDATE item SET location_id = 1 WHERE id = 1");
+        try (Cursor cursor = migrated.query("SELECT location_id FROM item WHERE id = 1")) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(1, cursor.getLong(0));
+        }
+    }
 }

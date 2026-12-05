@@ -43,9 +43,11 @@ import m.co.rh.id.a_personal_stuff.base.contributor.ModuleContributorRegistry;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModuleExport;
 import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.app.entity.BackupData;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.FileHelper;
@@ -219,7 +221,7 @@ public class BackupIntegrationTest {
     @Test
     public void exportedBackupHasExactTopLevelKeySet() throws Exception {
         // key parity: exported backups must carry exactly the golden top-level
-        // key set (2 metadata + 12 data sections). A module adding a section
+        // key set (2 metadata + 15 data sections). A module adding a section
         // without updating this list — or dropping its contributor — fails here.
         File zipFile = new ExportCmd(mProvider).execute().blockingGet();
 
@@ -235,6 +237,7 @@ public class BackupIntegrationTest {
                 "items",
                 "itemImages",
                 "itemTags",
+                "itemLocations",
                 "itemUsages",
                 "itemUsageImages",
                 "itemPurchases",
@@ -261,11 +264,12 @@ public class BackupIntegrationTest {
         assertTrue(zipFile.exists());
 
         JSONObject json = extractJsonFromZip(zipFile);
-        assertEquals(2, json.getInt("version"));
+        assertEquals(3, json.getInt("version"));
         assertTrue(json.getLong("exportedAt") > 0);
         assertSectionSize(json, "items", 0);
         assertSectionSize(json, "itemImages", 0);
         assertSectionSize(json, "itemTags", 0);
+        assertSectionSize(json, "itemLocations", 0);
         assertSectionSize(json, "itemMaintenances", 0);
         assertSectionSize(json, "itemMaintenanceImages", 0);
         assertSectionSize(json, "itemUsages", 0);
@@ -1723,7 +1727,7 @@ public class BackupIntegrationTest {
         Date now = new Date();
 
         BackupData original = new BackupData();
-        original.version = 2;
+        original.version = 3;
         original.exportedAt = now.getTime();
 
         Item item = new Item();
@@ -1925,6 +1929,199 @@ public class BackupIntegrationTest {
         assertEquals(1, importedStates.size());
         assertFalse("pre-archive backups must import as active",
                 importedStates.get(0).getItem().archived);
+
+        zipFile.delete();
+    }
+
+    @Test
+    public void locationRoundTripRestoresTreeAndItemLinks() throws Exception {
+        // locations round trip: export → wipe the base DB (fresh in-memory
+        // instance, the roundTrip pattern) → import → the tree must come
+        // back with NEW ids, the child re-parented to the NEW root, and
+        // every item's locationId remapped onto the restored rows
+        Date now = new Date();
+
+        ItemLocation root = new ItemLocation();
+        root.name = "Kitchen";
+        root.createdDateTime = now;
+        mAppDb.itemLocationDao().insertLocation(root);
+        long oldRootId = root.id;
+
+        ItemLocation child = new ItemLocation();
+        child.name = "Fridge";
+        child.parentLocationId = oldRootId;
+        child.createdDateTime = new Date(now.getTime() + 1000);
+        mAppDb.itemLocationDao().insertLocation(child);
+        long oldChildId = child.id;
+
+        Item itemInRoot = TestSeeds.item("Root Item", now);
+        itemInRoot.locationId = oldRootId;
+        TestSeeds.insertItemWithRelations(mAppDb, itemInRoot, null, null);
+
+        Item itemInChild = TestSeeds.item("Child Item", now);
+        itemInChild.locationId = oldChildId;
+        TestSeeds.insertItemWithRelations(mAppDb, itemInChild, null, null);
+
+        Item unlocatedItem = TestSeeds.item("Unlocated Item", now);
+        TestSeeds.insertItemWithRelations(mAppDb, unlocatedItem, null, null);
+
+        File zipFile = new ExportCmd(mProvider).execute().blockingGet();
+
+        JSONObject json = extractJsonFromZip(zipFile);
+        assertEquals(3, json.getInt("version"));
+        JSONArray locationsJson = json.getJSONArray("itemLocations");
+        assertEquals(2, locationsJson.length());
+        // the child travels with its (old) parent id and the breadcrumb
+        // root → leaf order is reconstructable from it
+        JSONObject rootJson = locationsJson.getJSONObject(0).getString("name").equals("Kitchen")
+                ? locationsJson.getJSONObject(0) : locationsJson.getJSONObject(1);
+        JSONObject childJson = rootJson == locationsJson.getJSONObject(0)
+                ? locationsJson.getJSONObject(1) : locationsJson.getJSONObject(0);
+        assertTrue(childJson.getLong("parentLocationId") == oldRootId);
+        assertTrue(rootJson.isNull("parentLocationId"));
+
+        // fresh in-memory DB state per the roundTrip pattern: the import
+        // must rebuild everything from the zip alone
+        mAppDb.close();
+        mAppDb = Room.inMemoryDatabaseBuilder(mContext, AppDatabase.class)
+                .allowMainThreadQueries().build();
+        // note: this second provider lazily creates its own executor pool
+        // which tearDown does not track; the leak is accepted (bounded to
+        // one pool per location round-trip run)
+        mProvider = Provider.createProvider(mContext, new TestBackupProviderModule());
+
+        new ImportCmd(mProvider).execute(zipFile).blockingGet();
+
+        // locations restored with NEW ids
+        List<ItemLocation> locations = mAppDb.itemLocationDao().findAll();
+        assertEquals(2, locations.size());
+        ItemLocation restoredRoot = null;
+        ItemLocation restoredChild = null;
+        for (ItemLocation location : locations) {
+            if ("Kitchen".equals(location.name)) {
+                restoredRoot = location;
+            } else if ("Fridge".equals(location.name)) {
+                restoredChild = location;
+            }
+        }
+        assertNotNull(restoredRoot);
+        assertNotNull(restoredChild);
+        assertNotEquals("root must be re-inserted under a new id", oldRootId, (long) restoredRoot.id);
+        assertNotEquals("child must be re-inserted under a new id", oldChildId, (long) restoredChild.id);
+        assertEquals("child must be re-parented onto the NEW root id",
+                restoredRoot.id, restoredChild.parentLocationId);
+        assertNotNull(restoredRoot.createdDateTime);
+
+        // item location links remapped onto the restored rows
+        List<ItemState> items = mAppDb.itemDao().findItemStateWithLimit(Integer.MAX_VALUE, null);
+        assertEquals(3, items.size());
+        ItemState restoredRootItem = null;
+        ItemState restoredChildItem = null;
+        ItemState restoredUnlocatedItem = null;
+        for (ItemState itemState : items) {
+            String name = itemState.getItem().name;
+            if ("Root Item".equals(name)) {
+                restoredRootItem = itemState;
+            } else if ("Child Item".equals(name)) {
+                restoredChildItem = itemState;
+            } else if ("Unlocated Item".equals(name)) {
+                restoredUnlocatedItem = itemState;
+            }
+        }
+        assertNotNull(restoredRootItem);
+        assertNotNull(restoredChildItem);
+        assertNotNull(restoredUnlocatedItem);
+        assertEquals("item in the root location must point at the NEW root id",
+                Long.valueOf(restoredRoot.id), restoredRootItem.getItem().locationId);
+        assertEquals("item in the child location must point at the NEW child id",
+                Long.valueOf(restoredChild.id), restoredChildItem.getItem().locationId);
+        assertNull("the unlocated item must stay unlocated",
+                restoredUnlocatedItem.getItem().locationId);
+
+        zipFile.delete();
+    }
+
+    @Test
+    public void importDanglingLocationReferencesAreTolerated() throws Exception {
+        // a hand-built backup whose location references point at rows that
+        // are NOT in the backup (corrupt/truncated source): the child
+        // location degrades to a root and the item imports unlocated,
+        // instead of the import crashing on foreign keys that do not exist
+        Date now = new Date();
+        BackupData data = new BackupData();
+
+        ItemLocation location = new ItemLocation();
+        location.id = 10L;
+        location.name = "Orphan Child";
+        location.parentLocationId = 999L; // parent row not in the backup
+        location.createdDateTime = now;
+        data.itemLocations.add(location);
+
+        Item item = new Item();
+        item.id = 1L;
+        item.name = "Dangling Location Item";
+        item.amount = 1;
+        item.locationId = 4242L; // location row not in the backup
+        item.createdDateTime = now;
+        item.updatedDateTime = now;
+        data.items.add(item);
+
+        File zipFile = createBackupZip(data);
+        new ImportCmd(mProvider).execute(zipFile).blockingGet();
+
+        List<ItemLocation> locations = mAppDb.itemLocationDao().findAll();
+        assertEquals(1, locations.size());
+        assertEquals("Orphan Child", locations.get(0).name);
+        assertNotEquals("row must be re-inserted under a new id", 10L, (long) locations.get(0).id);
+        assertNull("dangling parent id must degrade to a root location",
+                locations.get(0).parentLocationId);
+
+        List<ItemState> importedItems = mAppDb.itemDao().findItemStateWithLimit(Integer.MAX_VALUE, null);
+        assertEquals(1, importedItems.size());
+        assertNull("dangling item location id must import unlocated",
+                importedItems.get(0).getItem().locationId);
+
+        zipFile.delete();
+    }
+
+    @Test
+    public void v2BackupWithoutLocationsKeyImportsUnlocated() throws Exception {
+        // a v2 (pre-locations) backup has no itemLocations root key and no
+        // per-item locationId key: fromJson must yield an empty location
+        // list and null item links, and the import must complete with zero
+        // locations and unlocated items
+        Date now = new Date();
+        JSONObject itemObj = new JSONObject();
+        itemObj.put("id", 1L);
+        itemObj.put("name", "V2 Item");
+        itemObj.put("amount", 1);
+        itemObj.put("createdDateTime", now.getTime());
+        itemObj.put("updatedDateTime", now.getTime());
+        // intentionally NO locationId key and NO itemLocations root key
+        JSONArray items = new JSONArray();
+        items.put(itemObj);
+
+        JSONObject json = new JSONObject();
+        json.put("version", 2);
+        json.put("exportedAt", now.getTime());
+        json.put("items", items);
+
+        BackupData restored = BackupData.fromJson(json);
+        assertEquals(2, restored.version);
+        assertTrue("v2 backups carry no locations section",
+                restored.itemLocations.isEmpty());
+        assertNull("v2 items must deserialize unlocated",
+                restored.items.get(0).locationId);
+
+        File zipFile = createBackupZip(restored);
+        new ImportCmd(mProvider).execute(zipFile).blockingGet();
+
+        assertTrue("a v2 restore must not invent locations",
+                mAppDb.itemLocationDao().findAll().isEmpty());
+        List<ItemState> importedStates =
+                mAppDb.itemDao().findItemStateWithLimit(Integer.MAX_VALUE, null);
+        assertEquals(1, importedStates.size());
+        assertNull(importedStates.get(0).getItem().locationId);
 
         zipFile.delete();
     }
@@ -2499,6 +2696,7 @@ public class BackupIntegrationTest {
             // suite exercises the production contributor contract
             providerRegistry.register(ModuleContributorRegistry.class, ModuleContributorRegistry::new);
             providerRegistry.register(ItemDao.class, this::getItemDao);
+            providerRegistry.register(ItemLocationDao.class, this::getItemLocationDao);
             providerRegistry.register(ItemMaintenanceDao.class, this::getItemMaintenanceDao);
             providerRegistry.register(ItemUsageDao.class, this::getItemUsageDao);
             providerRegistry.register(ItemReminderDao.class, this::getItemReminderDao);
@@ -2538,6 +2736,10 @@ public class BackupIntegrationTest {
 
         private ItemDao getItemDao() {
             return mAppDb.itemDao();
+        }
+
+        private ItemLocationDao getItemLocationDao() {
+            return mAppDb.itemLocationDao();
         }
 
         private ItemMaintenanceDao getItemMaintenanceDao() {

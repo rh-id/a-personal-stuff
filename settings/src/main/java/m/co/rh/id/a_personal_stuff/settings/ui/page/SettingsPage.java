@@ -13,6 +13,7 @@ import m.co.rh.id.a_personal_stuff.settings.R;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.AlertSettingsMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.AutoBackupMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.LicensesMenuSV;
+import m.co.rh.id.a_personal_stuff.settings.ui.component.LocationsMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.LogMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.ThemeMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.VersionMenuSV;
@@ -40,6 +41,10 @@ public class SettingsPage extends StatefulView<Activity> implements NavOnActivit
         mStatefulViews.add(alertSettingsMenuSV);
         mAutoBackupMenuSV = new AutoBackupMenuSV();
         mStatefulViews.add(mAutoBackupMenuSV);
+        // data-management grouping: the location editor sits with the other
+        // data menus, before the log/licenses entries
+        LocationsMenuSV locationsMenuSV = new LocationsMenuSV();
+        mStatefulViews.add(locationsMenuSV);
         LogMenuSV logMenuSV = new LogMenuSV();
         mStatefulViews.add(logMenuSV);
         LicensesMenuSV licensesMenuSV = new LicensesMenuSV();

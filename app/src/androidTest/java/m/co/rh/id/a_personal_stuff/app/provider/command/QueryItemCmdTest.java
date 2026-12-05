@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
@@ -47,6 +48,7 @@ public class QueryItemCmdTest {
     private ExecutorService mExecutorService;
     private Provider mProvider;
     private ItemDao mItemDao;
+    private ItemLocationDao mItemLocationDao;
 
     @Before
     public void setUp() {
@@ -54,6 +56,7 @@ public class QueryItemCmdTest {
         mDb = Room.inMemoryDatabaseBuilder(mContext, AppDatabase.class)
                 .allowMainThreadQueries().build();
         mItemDao = mDb.itemDao();
+        mItemLocationDao = mDb.itemLocationDao();
         mExecutorService = new DirectExecutorService();
         mProvider = Provider.createProvider(mContext, new TestProviderModule());
     }
@@ -136,6 +139,7 @@ public class QueryItemCmdTest {
             providerRegistry.register(ExecutorService.class, () -> mExecutorService);
             providerRegistry.register(ILogger.class, NoOpLogger::new);
             providerRegistry.register(ItemDao.class, () -> mItemDao);
+            providerRegistry.register(ItemLocationDao.class, () -> mItemLocationDao);
         }
     }
 }

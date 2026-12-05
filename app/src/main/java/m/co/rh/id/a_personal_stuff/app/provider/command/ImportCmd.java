@@ -31,8 +31,10 @@ import m.co.rh.id.a_personal_stuff.base.contributor.ModuleContributorRegistry;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModuleBackupContributor;
 import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.FileHelper;
@@ -51,6 +53,7 @@ public class ImportCmd {
     private final ILogger mLogger;
     private final FileHelper mFileHelper;
     private final ItemDao mItemDao;
+    private final ItemLocationDao mItemLocationDao;
     private final ItemFileHelper mItemFileHelper;
     private final ItemChangeNotifier mItemChangeNotifier;
     private final ModuleContributorRegistry mContributorRegistry;
@@ -62,6 +65,7 @@ public class ImportCmd {
         mLogger = provider.get(ILogger.class);
         mFileHelper = provider.get(FileHelper.class);
         mItemDao = provider.get(ItemDao.class);
+        mItemLocationDao = provider.get(ItemLocationDao.class);
         mItemFileHelper = provider.get(ItemFileHelper.class);
         mItemChangeNotifier = provider.get(ItemChangeNotifier.class);
         mContributorRegistry = provider.get(ModuleContributorRegistry.class);
@@ -133,10 +137,62 @@ public class ImportCmd {
         Map<Long, Long> oldToNewItemId = new HashMap<>();
         Map<Long, List<ItemImage>> imagesByOldItemId = groupImagesByItemId(data.itemImages);
         Map<Long, List<ItemTag>> tagsByOldItemId = groupTagsByItemId(data.itemTags);
+
+        // Locations restore BEFORE the items: item rows carry location_id,
+        // so the old→new location id remap must exist before the first item
+        // is inserted. Runs under the "Reading backup…" progress stage with
+        // no per-row events of its own: the location table is user-created
+        // and small, and there is no localized location-restore string (new
+        // user-facing strings are out of scope here).
+        //
+        // NO separate location notifier events are published: instead, each
+        // itemAdded broadcast below carries its item's restored ItemLocation
+        // attached (setItemLocation), so itemAdded subscribers render the
+        // location badge immediately without a refetch, and the location-list
+        // pages re-query the DAO on open — consistent without an event storm
+        // during a bulk restore.
+        Map<Long, Long> oldToNewLocationId = new HashMap<>();
+        // old parent id per inserted row, parallel to data.itemLocations —
+        // the parent link is deliberately cleared during insert so a child
+        // whose parent row appears LATER in the array still resolves, then
+        // re-attached in a second pass
+        List<Long> oldParentLocationIds = new ArrayList<>();
+        for (ItemLocation location : data.itemLocations) {
+            long oldLocationId = location.id;
+            oldParentLocationIds.add(location.parentLocationId);
+            location.id = null;
+            location.parentLocationId = null;
+            mItemLocationDao.insertLocation(location);
+            oldToNewLocationId.put(oldLocationId, location.id);
+        }
+        for (int i = 0; i < data.itemLocations.size(); i++) {
+            ItemLocation location = data.itemLocations.get(i);
+            Long oldParentLocationId = oldParentLocationIds.get(i);
+            // a dangling old parent id (parent row absent from the backup)
+            // remaps to null: the child degrades to a root location, the
+            // same orphan tolerance the module contributors apply to rows
+            // whose referenced item is missing
+            location.parentLocationId = oldParentLocationId == null
+                    ? null : oldToNewLocationId.get(oldParentLocationId);
+            mItemLocationDao.update(location);
+        }
+        // by-id lookup of the RESTORED rows for the item broadcasts below:
+        // the ids are valid because insertLocation writes the generated id
+        // back onto the entity (@Transaction)
+        Map<Long, ItemLocation> newLocationsById = new HashMap<>();
+        for (ItemLocation location : data.itemLocations) {
+            newLocationsById.put(location.id, location);
+        }
+
         int count = 0;
         for (Item item : data.items) {
             long oldId = item.id;
             item.id = null;
+            // a dangling old location id (location row not in the backup)
+            // remaps to null: the item imports unlocated instead of
+            // pointing at a row that does not exist
+            item.locationId = item.locationId == null
+                    ? null : oldToNewLocationId.get(item.locationId);
             List<ItemImage> relatedImages = imagesByOldItemId.getOrDefault(oldId, new ArrayList<>());
             List<ItemTag> relatedTags = tagsByOldItemId.getOrDefault(oldId, new ArrayList<>());
             Map<String, String> imageRenameMap = new HashMap<>();
@@ -155,6 +211,13 @@ public class ImportCmd {
                 tag.itemId = null;
             }
             ItemState itemState = new ItemState();
+            // attach the item's restored location so the itemAdded broadcast
+            // carries it (ItemState.clone copies it); dangling ids were
+            // already remapped to null above, so the skip is automatic and
+            // matches the orphan tolerance
+            if (item.locationId != null) {
+                itemState.setItemLocation(newLocationsById.get(item.locationId));
+            }
             itemState.updateItem(item);
             if (!relatedImages.isEmpty()) {
                 itemState.updateItemImages(relatedImages);

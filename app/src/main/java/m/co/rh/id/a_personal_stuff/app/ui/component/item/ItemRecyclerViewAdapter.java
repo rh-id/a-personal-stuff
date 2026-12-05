@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import m.co.rh.id.a_personal_stuff.app.provider.command.PagedItemCmd;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
@@ -30,6 +31,21 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
     private final List<StatefulView> mCreatedSvList;
     // Whether newly created rows should start in compact mode.
     private boolean mCompact;
+    /**
+     * The hosting ItemListSV's id→breadcrumb map for the rows' location
+     * badges. Rows read it at bind time; a setter keeps the already-created
+     * row SVs fresh without waiting for a rebind.
+     */
+    private Map<Long, String> mLocationPaths;
+
+    public void setLocationPaths(Map<Long, String> locationPaths) {
+        mLocationPaths = locationPaths;
+        for (StatefulView sv : mCreatedSvList) {
+            if (sv instanceof ItemItemSV) {
+                ((ItemItemSV) sv).setLocationPaths(locationPaths);
+            }
+        }
+    }
 
     public ItemRecyclerViewAdapter(PagedItemCmd pagedItemCmd,
                                    ItemItemSV.OnItemEditClicked onItemEditClicked,
@@ -97,6 +113,8 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
             return new EmptyViewHolder(view);
         } else {
             ItemItemSV itemSV = new ItemItemSV(mCompact);
+            // the badge map must be in place before the first bind
+            itemSV.setLocationPaths(mLocationPaths);
             itemSV.setOnItemEditClicked(mOnItemEditClicked);
             itemSV.setOnItemDeleteClicked(mOnItemDeleteClicked);
             itemSV.setOnItemDuplicateClicked(mOnItemDuplicateClicked);

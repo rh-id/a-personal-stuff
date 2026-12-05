@@ -5,7 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 public class DbMigration {
     public static Migration[] getAllMigrations() {
-        return new Migration[]{MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4};
+        return new Migration[]{MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5};
     }
 
     public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -35,6 +35,23 @@ public class DbMigration {
             // must match Room's default naming exactly, otherwise the exported
             // schema validation fails.
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_item_barcode` ON `item` (`barcode`)");
+        }
+    };
+
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            // Adds the item_location table (the location tree) and the
+            // nullable item.location_id column (null = item has no
+            // location). The DDL matches Room's expected schema byte for
+            // byte (see the exported 5.json): boxed Long fields generate
+            // nullable INTEGER columns WITHOUT "NOT NULL" - including the
+            // autoGenerate primary key - and the Date column goes through
+            // the Converter, so it is a plain nullable INTEGER too.
+            database.execSQL("CREATE TABLE IF NOT EXISTS `item_location` " +
+                    "(`id` INTEGER PRIMARY KEY AUTOINCREMENT, `name` TEXT, " +
+                    "`parent_location_id` INTEGER, `created_date_time` INTEGER)");
+            database.execSQL("ALTER TABLE item ADD COLUMN location_id INTEGER");
         }
     };
 }

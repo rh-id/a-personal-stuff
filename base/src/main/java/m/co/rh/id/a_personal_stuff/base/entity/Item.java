@@ -38,6 +38,14 @@ public class Item implements Serializable, Cloneable {
     @ColumnInfo(name = "barcode")
     public String barcode;
 
+    /**
+     * ItemLocation.id, nullable: null = item has no location; references
+     * item_location.id, no FK constraint (same convention as
+     * {@link ItemTag} for item_id).
+     */
+    @ColumnInfo(name = "location_id")
+    public Long locationId;
+
     @TypeConverters({Converter.class})
     @ColumnInfo(name = "expired_date_time")
     public Date expiredDateTime;

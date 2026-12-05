@@ -48,6 +48,7 @@ import m.co.rh.id.a_personal_stuff.base.contributor.ModuleContributorRegistry;
 import m.co.rh.id.a_personal_stuff.base.contributor.ModulePdfContributor;
 import m.co.rh.id.a_personal_stuff.base.constants.Constants;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
+import m.co.rh.id.a_personal_stuff.base.dao.ItemLocationDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
@@ -610,6 +611,7 @@ public class ExportPdfReportCmdTest {
             providerRegistry.register(ILogger.class, NoOpLogger::new);
             providerRegistry.register(ExecutorService.class, this::getExecutorService);
             providerRegistry.register(ItemDao.class, this::getItemDao);
+            providerRegistry.register(ItemLocationDao.class, this::getItemLocationDao);
             providerRegistry.register(ItemPurchaseDao.class, this::getItemPurchaseDao);
             providerRegistry.register(ModuleContributorRegistry.class,
                     ModuleContributorRegistry::new);
@@ -637,6 +639,10 @@ public class ExportPdfReportCmdTest {
 
         private ItemDao getItemDao() {
             return mAppDb.itemDao();
+        }
+
+        private ItemLocationDao getItemLocationDao() {
+            return mAppDb.itemLocationDao();
         }
 
         private ItemPurchaseDao getItemPurchaseDao() {

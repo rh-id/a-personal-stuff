@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <!-- depth indent is applied in code (LocationPickerPage binds the row
+         padding from the location's tree depth) -->
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text_location_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/text_margin"
+        android:layout_weight="1"
+        android:padding="8dp" />
+
+    <!-- per-row overflow: rename / add sublocation / delete -->
+    <ImageView
+        android:id="@+id/button_location_overflow"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:padding="12dp"
+        android:src="@drawable/ic_more_vert_black"
+        app:tint="@color/daynight_black_white" />
+</LinearLayout>

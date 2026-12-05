@@ -29,4 +29,5 @@
     <string name="auto_backup_folder_set">Afritunarmappa valin</string>
     <string name="auto_backup_last_success">Síðasta afritun: %s</string>
     <string name="auto_backup_last_failure">Afritun mistókst: %s</string>
+    <string name="manage_locations">Stjórna staðsetningum</string>
 </resources>

@@ -8,6 +8,11 @@
             android:title="@string/title_sort"
             app:showAsAction="always" />
         <item
+            android:id="@+id/menu_filter"
+            android:icon="@drawable/ic_filter_white"
+            android:title="@string/title_filter"
+            app:showAsAction="always" />
+        <item
             android:id="@+id/menu_view_mode"
             android:icon="@drawable/ic_view_stream_white"
             android:title="@string/title_view_mode"

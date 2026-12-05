@@ -111,17 +111,28 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
     private transient View mContainerDashboardExpiring;
     private transient View mContainerDashboardExpiredGroup;
     private transient View mContainerDashboardExpiringGroup;
+    private transient View mContainerDashboardLocations;
     private transient View mDividerDashboardLowStock;
     private transient View mDividerDashboardExpiring;
+    private transient View mDividerDashboardLocations;
     private transient TextView mTextDashboardExpiringSummary;
     private transient TextView mTextDashboardExpiredSamples;
     private transient TextView mTextDashboardExpiringSoonSummary;
     private transient TextView mTextDashboardExpiringSamples;
     private transient TextView mTextDashboardLowStockSummary;
     private transient TextView mTextDashboardLowStockSamples;
+    private transient TextView mTextDashboardLocationsSummary;
+    private transient TextView mTextDashboardLocationsSamples;
     private transient TextView mTextDashboardRemindersSummary;
     private transient TextView mTextDashboardRemindersSamples;
     private transient Locale mLocale;
+    /**
+     * The last rendered dashboard payload, kept so the locations row's click
+     * handler can use the PRECOMPUTED deep-link id set (DashboardCmd computes
+     * it at refresh time on the executor thread) instead of touching a DAO
+     * on the main thread.
+     */
+    private transient DashboardData mDashboardData;
 
     public HomePage() {
         mAppBarSV = new AppBarSV();
@@ -227,14 +238,19 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
         mContainerDashboardExpiredGroup.setOnClickListener(this);
         mContainerDashboardExpiringGroup = rootLayout.findViewById(R.id.container_dashboard_expiring_group);
         mContainerDashboardExpiringGroup.setOnClickListener(this);
+        mContainerDashboardLocations = rootLayout.findViewById(R.id.container_dashboard_locations);
+        mContainerDashboardLocations.setOnClickListener(this);
         mDividerDashboardLowStock = rootLayout.findViewById(R.id.divider_dashboard_low_stock);
         mDividerDashboardExpiring = rootLayout.findViewById(R.id.divider_dashboard_expiring);
+        mDividerDashboardLocations = rootLayout.findViewById(R.id.divider_dashboard_locations);
         mTextDashboardExpiringSummary = rootLayout.findViewById(R.id.text_dashboard_expiring_summary);
         mTextDashboardExpiredSamples = rootLayout.findViewById(R.id.text_dashboard_expired_samples);
         mTextDashboardExpiringSoonSummary = rootLayout.findViewById(R.id.text_dashboard_expiring_soon_summary);
         mTextDashboardExpiringSamples = rootLayout.findViewById(R.id.text_dashboard_expiring_samples);
         mTextDashboardLowStockSummary = rootLayout.findViewById(R.id.text_dashboard_low_stock_summary);
         mTextDashboardLowStockSamples = rootLayout.findViewById(R.id.text_dashboard_low_stock_samples);
+        mTextDashboardLocationsSummary = rootLayout.findViewById(R.id.text_dashboard_locations_summary);
+        mTextDashboardLocationsSamples = rootLayout.findViewById(R.id.text_dashboard_locations_samples);
         mTextDashboardRemindersSummary = rootLayout.findViewById(R.id.text_dashboard_reminders_summary);
         mTextDashboardRemindersSamples = rootLayout.findViewById(R.id.text_dashboard_reminders_samples);
         ViewGroup containerAppBar = rootLayout.findViewById(R.id.container_app_bar);
@@ -335,16 +351,21 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
         mContainerDashboardExpiring = null;
         mContainerDashboardExpiredGroup = null;
         mContainerDashboardExpiringGroup = null;
+        mContainerDashboardLocations = null;
         mDividerDashboardLowStock = null;
         mDividerDashboardExpiring = null;
+        mDividerDashboardLocations = null;
         mTextDashboardExpiringSummary = null;
         mTextDashboardExpiredSamples = null;
         mTextDashboardExpiringSoonSummary = null;
         mTextDashboardExpiringSamples = null;
         mTextDashboardLowStockSummary = null;
         mTextDashboardLowStockSamples = null;
+        mTextDashboardLocationsSummary = null;
+        mTextDashboardLocationsSamples = null;
         mTextDashboardRemindersSummary = null;
         mTextDashboardRemindersSamples = null;
+        mDashboardData = null;
         mInventoryStatsCalculator = null;
         mSettingsSharedPreferences = null;
         mLocale = null;
@@ -492,9 +513,38 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
                     EnumSet.of(InventoryStatsCalculator.AlertType.EXPIRED,
                             InventoryStatsCalculator.AlertType.EXPIRING_SOON),
                     R.string.filter_label_expiring);
+        } else if (id == R.id.container_dashboard_locations) {
+            navigateToLocatedItems();
         } else if (id == R.id.card_dashboard_reminders) {
             mNavigator.push(Routes.ITEM_REMINDERS_PAGE);
         }
+    }
+
+    /**
+     * Deep-links into the items list filtered to the located items. The id
+     * set is PRECOMPUTED by DashboardCmd at refresh time (see
+     * {@link DashboardData#locationItemIds}), so this handler never touches
+     * a DAO on the main thread. If the set resolved empty (the located
+     * items are gone since the last refresh), the unfiltered list opens
+     * instead — the same fallback the alert rows use.
+     */
+    private void navigateToLocatedItems() {
+        DashboardData dashboardData = mDashboardData;
+        List<Long> locationItemIds = dashboardData == null
+                ? new ArrayList<>() : dashboardData.locationItemIds;
+        if (locationItemIds.isEmpty()) {
+            mNavigator.push(Routes.ITEMS_PAGE);
+            return;
+        }
+        Context context = mSvProvider.getContext();
+        // the chip label counts LOCATIONS to match the tapped dashboard row
+        // (which shows locationCount, "N locations") - not the deep-link's
+        // item-id count, which is a different number the user never saw
+        // (dashboardData is non-null here: a non-empty id set implies it)
+        String label = context.getString(
+                R.string.filter_label_locations, dashboardData.locationCount);
+        mNavigator.push(Routes.ITEMS_PAGE,
+                ItemsPage.Args.filtered(locationItemIds, label));
     }
 
     /**
@@ -595,6 +645,9 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
             return;
         }
         Context context = mCardDashboardInventory.getContext();
+        // kept for the locations row's click handler (its deep-link id set
+        // is precomputed by DashboardCmd)
+        mDashboardData = dashboardData;
         mTextDashboardInventoryCount.setText(String.valueOf(dashboardData.totalItems));
         if (dashboardData.inventoryValue != null) {
             NumberFormat numberFormat = NumberFormat.getNumberInstance(mLocale);
@@ -643,6 +696,22 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
             mDividerDashboardExpiring.setVisibility(View.VISIBLE);
         } else {
             mDividerDashboardExpiring.setVisibility(View.GONE);
+        }
+        if (dashboardData.locationCount > 0
+                && !dashboardData.locationItemIds.isEmpty()) {
+            mTextDashboardLocationsSummary.setText(
+                    String.valueOf(dashboardData.locationCount));
+            mTextDashboardLocationsSamples.setText(
+                    TextUtils.join("\n", dashboardData.locationSamples));
+            mContainerDashboardLocations.setVisibility(View.VISIBLE);
+            // the divider only matters when a row actually sits above this
+            // one (same pairwise rule as the expiring divider)
+            boolean anyRowAbove = dashboardData.lowStockCount > 0 || expiringTotal > 0;
+            mDividerDashboardLocations.setVisibility(
+                    anyRowAbove ? View.VISIBLE : View.GONE);
+        } else {
+            mContainerDashboardLocations.setVisibility(View.GONE);
+            mDividerDashboardLocations.setVisibility(View.GONE);
         }
         if (dashboardData.upcomingReminders.isEmpty()) {
             mTextDashboardRemindersSummary.setText(

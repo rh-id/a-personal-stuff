@@ -27,7 +27,9 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemImage;
+import m.co.rh.id.a_personal_stuff.base.entity.ItemLocation;
 import m.co.rh.id.a_personal_stuff.base.entity.ItemTag;
+import m.co.rh.id.a_personal_stuff.base.model.ItemLocationItemCount;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
 import m.co.rh.id.a_personal_stuff.base.provider.notifier.ItemChangeNotifier;
 import m.co.rh.id.a_personal_stuff.base.room.AppDatabase;
@@ -479,12 +481,47 @@ public class ArchiveItemCmdTest {
         }
 
         @Override
+        protected List<Long> findItemIdsByTagsChunk(List<String> tags) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        public List<String> findDistinctTags() {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected List<Long> findItemIdsByLocationIdsChunk(List<Long> locationIds) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected List<Long> findActiveItemIdsByLocationIdsChunk(List<Long> locationIds) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        public List<ItemLocationItemCount> countItemsByLocationIds(List<Long> locationIds) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected List<ItemLocation> findItemLocationsByLocationIds(List<Long> locationIds) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
         public List<Item> findItemsByBarcode(String barcode) {
             throw new UnsupportedOperationException(NOT_USED_MESSAGE);
         }
 
         @Override
         protected List<Item> findItemsRaw(SupportSQLiteQuery query) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected List<Long> findItemIdsRaw(SupportSQLiteQuery query) {
             throw new UnsupportedOperationException(NOT_USED_MESSAGE);
         }
 

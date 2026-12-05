@@ -62,6 +62,7 @@
     <string name="expired_">Kedaluwarsa: %s</string>
     <string name="error_please_select_item">Error, silakan pilih item</string>
     <string name="title_sort">Urutkan</string>
+    <string name="title_filter">Filter</string>
     <string name="title_view_mode">Mode tampilan</string>
     <string name="title_view_mode_detailed">Beralih ke tampilan rinci</string>
     <string name="title_view_mode_compact">Beralih ke tampilan ringkas</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Tanggal dan Waktu Diperbarui Turun</string>
     <string name="sort_by_created_date_time_asc">Tanggal dan Waktu Dibuat Naik</string>
     <string name="sort_by_created_date_time_desc">Tanggal dan Waktu Dibuat Turun</string>
+    <string name="sort_by_tag_asc">Tag Naik</string>
+    <string name="sort_by_tag_desc">Tag Turun</string>
     <string name="export_data">Ekspor Data</string>
     <string name="import_data">Impor Data</string>
     <string name="share_backup_file">Bagikan file cadangan</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Kedaluwarsa: %1$s</string>
     <string name="report_created">Dibuat: %1$s</string>
+    <string name="report_location">Lokasi: %1$s</string>
     <string name="report_photo_omitted">(foto dihilangkan — batas gambar tercapai)</string>
     <string name="report_includes_archived">Termasuk item yang diarsipkan</string>
     <string name="report_archived_suffix">diarsipkan</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Stok menipis</string>
     <string name="dashboard_expired_label">Kedaluwarsa</string>
     <string name="dashboard_expiring_soon_label">Segera kedaluwarsa</string>
+    <string name="dashboard_locations_label">Lokasi</string>
     <string name="dashboard_low_stock_item_">%1$s (min %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Tidak ada pengingat mendatang</string>
     <string name="dashboard_upcoming_reminders_">%1$d mendatang</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Mendekati kedaluwarsa (%1$d)</string>
     <string name="filter_label_low_stock">Stok menipis (%1$d)</string>
     <string name="filter_label_inventory_alerts">Peringatan inventaris (%1$d)</string>
+    <string name="filter_label_locations">Lokasi (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filter item</string>
+    <string name="select_all">Pilih Semua</string>
+    <string name="clear">Bersihkan</string>
+    <string name="no_tags">Belum ada tag</string>
+    <string name="filter_match_all_tags">Cocokkan semua tag</string>
+    <string name="header_locations">Lokasi</string>
+    <string name="form_location">Lokasi</string>
+    <string name="title_locations">Lokasi</string>
+    <string name="add_root_location">Tambah lokasi utama</string>
+    <string name="add_sublocation">Tambah sublokasi</string>
+    <string name="rename">Ganti nama</string>
+    <string name="confirm_delete_location_">Hapus %1$s? %2$d item di dalamnya menjadi tanpa lokasi dan sublokasinya naik satu tingkat.</string>
+    <string name="no_locations">Belum ada lokasi</string>
+    <string name="no_location">Tanpa lokasi</string>
+    <string name="success_adding_location">Lokasi ditambahkan</string>
+    <string name="success_deleting_location">Lokasi dihapus</string>
+    <string name="success_updating_location">Lokasi diperbarui</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Daftar belanja</string>

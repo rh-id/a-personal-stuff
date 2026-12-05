@@ -62,6 +62,7 @@
     <string name="expired_">Abgelaufen: %s</string>
     <string name="error_please_select_item">Fehler, bitte Artikel auswählen</string>
     <string name="title_sort">Sortieren</string>
+    <string name="title_filter">Filtern</string>
     <string name="title_view_mode">Ansichtsmodus</string>
     <string name="title_view_mode_detailed">Zur Detailansicht wechseln</string>
     <string name="title_view_mode_compact">Zur kompakten Ansicht wechseln</string>
@@ -72,6 +73,8 @@
     <string name="sort_by_updated_date_time_desc">Aktualisierungsdatum absteigend</string>
     <string name="sort_by_created_date_time_asc">Erstellungsdatum aufsteigend</string>
     <string name="sort_by_created_date_time_desc">Erstellungsdatum absteigend</string>
+    <string name="sort_by_tag_asc">Tag aufsteigend</string>
+    <string name="sort_by_tag_desc">Tag absteigend</string>
     <string name="export_data">Daten exportieren</string>
     <string name="import_data">Daten importieren</string>
     <string name="share_backup_file">Sicherungsdatei teilen</string>
@@ -127,6 +130,7 @@
     <string name="report_record_line">%1$s: %2$s · %3$s</string>
     <string name="report_expires">Läuft ab: %1$s</string>
     <string name="report_created">Erstellt: %1$s</string>
+    <string name="report_location">Ort: %1$s</string>
     <string name="report_photo_omitted">(Foto weggelassen — Bildlimit erreicht)</string>
     <string name="report_includes_archived">Enthält archivierte Artikel</string>
     <string name="report_archived_suffix">archiviert</string>
@@ -172,6 +176,7 @@
     <string name="dashboard_low_stock_label">Geringer Bestand</string>
     <string name="dashboard_expired_label">Abgelaufen</string>
     <string name="dashboard_expiring_soon_label">Läuft bald ab</string>
+    <string name="dashboard_locations_label">Orte</string>
     <string name="dashboard_low_stock_item_">%1$s (min. %2$d)</string>
     <string name="dashboard_no_upcoming_reminders">Keine anstehenden Erinnerungen</string>
     <string name="dashboard_upcoming_reminders_">%1$d anstehend</string>
@@ -191,6 +196,27 @@
     <string name="filter_label_expiring">Läuft ab (%1$d)</string>
     <string name="filter_label_low_stock">Geringer Bestand (%1$d)</string>
     <string name="filter_label_inventory_alerts">Inventar-Warnungen (%1$d)</string>
+    <string name="filter_label_locations">Orte (%1$d)</string>
+
+    <!-- Items-list filter picker (tags + locations) and the location
+         picker/editor -->
+    <string name="title_filter_items">Filtern</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="clear">Leeren</string>
+    <string name="no_tags">Noch keine Tags</string>
+    <string name="filter_match_all_tags">Alle Tags abgleichen</string>
+    <string name="header_locations">Orte</string>
+    <string name="form_location">Ort</string>
+    <string name="title_locations">Orte</string>
+    <string name="add_root_location">Hauptort hinzufügen</string>
+    <string name="add_sublocation">Unterort hinzufügen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="confirm_delete_location_">%1$s löschen? %2$d Artikel darin werden ohne Ort und die Unterorte rücken eine Ebene nach oben.</string>
+    <string name="no_locations">Noch keine Orte</string>
+    <string name="no_location">Kein Ort</string>
+    <string name="success_adding_location">Ort hinzugefügt</string>
+    <string name="success_deleting_location">Ort gelöscht</string>
+    <string name="success_updating_location">Ort aktualisiert</string>
 
     <!-- Shopping list generation from the low-stock dashboard row -->
     <string name="shopping_list_title">Einkaufsliste</string>
