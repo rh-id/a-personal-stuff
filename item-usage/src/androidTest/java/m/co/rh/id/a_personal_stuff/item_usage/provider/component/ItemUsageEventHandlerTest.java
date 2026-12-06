@@ -16,7 +16,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -117,6 +120,52 @@ public class ItemUsageEventHandlerTest {
         // other items' rows survive untouched
         assertEquals(1, mDb.itemUsageDao().findItemUsageByItemId(survivingItemId).size());
         assertNotNull(mDb.itemUsageDao().findItemUsageImageByFileName("surviving_usage.jpg"));
+    }
+
+    @Test
+    public void deletedItemsEventDeletesAllBatchedUsageRows() throws Exception {
+        Date now = new Date();
+
+        ItemUsage firstUsage = new ItemUsage();
+        firstUsage.itemId = 1L;
+        firstUsage.description = "first batch usage";
+        firstUsage.amount = 1;
+        firstUsage.createdDateTime = now;
+        long firstUsageId = mDb.itemUsageDao().insert(firstUsage);
+
+        ItemUsageImage firstImage = new ItemUsageImage();
+        firstImage.itemUsageId = firstUsageId;
+        firstImage.fileName = "batch_first.jpg";
+        firstImage.createdDateTime = now;
+        mDb.itemUsageDao().insert(firstImage);
+
+        ItemUsage secondUsage = new ItemUsage();
+        secondUsage.itemId = 3L;
+        secondUsage.description = "second batch usage";
+        secondUsage.amount = 1;
+        secondUsage.createdDateTime = now;
+        long secondUsageId = mDb.itemUsageDao().insert(secondUsage);
+
+        ItemUsageImage secondImage = new ItemUsageImage();
+        secondImage.itemUsageId = secondUsageId;
+        secondImage.fileName = "batch_second.jpg";
+        secondImage.createdDateTime = now;
+        mDb.itemUsageDao().insert(secondImage);
+
+        // one batch emission (once per bulk delete) whose ids include one
+        // with NO child rows at all: the bulk wipe must tolerate it
+        List<ItemState> batch = new ArrayList<>(Arrays.asList(
+                deletedItemState(1L),
+                deletedItemState(3L),
+                deletedItemState(5L)));
+
+        mNotifier.itemsDeleted(batch);
+
+        // the handler processes the event on its executor thread, so poll
+        assertTrue(AndroidTestUtils.await(() -> mDb.itemUsageDao().findAllItemUsages().isEmpty()));
+        // the second-level image rows must be gone with their parents
+        assertNull(mDb.itemUsageDao().findItemUsageImageByFileName("batch_first.jpg"));
+        assertNull(mDb.itemUsageDao().findItemUsageImageByFileName("batch_second.jpg"));
     }
 
     private ItemState deletedItemState(long itemId) {

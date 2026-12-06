@@ -243,4 +243,19 @@
     <string name="open_in_open_products_facts">Buka di Open Products Facts</string>
     <string name="open_in_open_pet_facts">Buka di Open Pet Food Facts</string>
     <string name="open_product_online">Lihat produk daring</string>
+
+
+    <!-- Pengeditan massal daftar item: bilah aksi kontekstual pilihan +
+         pemilih banyak tag -->
+    <string name="action_add_tags">Tambah tag</string>
+    <string name="action_remove_tags">Hapus tag</string>
+    <string name="action_set_location">Atur lokasi</string>
+    <string name="title_select_tags">Pilih tag</string>
+    <string name="action_add_new_tag">Tambah tag baru</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="other">Apakah Anda yakin ingin menghapus %1$d item? Semua data yang tercatat tentangnya juga akan dihapus.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="other">%1$d dipilih</item>
+    </plurals>
 </resources>

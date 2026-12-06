@@ -15,6 +15,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -117,6 +119,49 @@ public class ItemChecklistEventHandlerTest {
         // item_checklist row has no item_id and intentionally survives
         assertEquals(1, mDb.itemChecklistDao().findAllItemChecklists().size());
         assertFalse(mDb.itemChecklistDao().findAllItemChecklistItems().isEmpty());
+    }
+
+    @Test
+    public void deletedItemsEventDeletesAllBatchedChecklistItemRows() throws Exception {
+        Date now = new Date();
+
+        ItemChecklist checklist = new ItemChecklist();
+        checklist.title = "Batch checklist";
+        checklist.createdDateTime = now;
+        checklist.updatedDateTime = now;
+        ItemChecklistState checklistState = new ItemChecklistState();
+        checklistState.updateItemChecklist(checklist);
+        mDb.itemChecklistDao().insertItemChecklist(checklistState);
+        long checklistId = checklistState.getChecklistId();
+
+        ItemChecklistItem firstItemRow = new ItemChecklistItem();
+        firstItemRow.itemChecklistId = checklistId;
+        firstItemRow.itemId = 1L;
+        firstItemRow.createdDateTime = now;
+        mDb.itemChecklistDao().insertItemChecklistItems(Collections.singletonList(firstItemRow));
+
+        ItemChecklistItem secondItemRow = new ItemChecklistItem();
+        secondItemRow.itemChecklistId = checklistId;
+        secondItemRow.itemId = 3L;
+        secondItemRow.createdDateTime = now;
+        mDb.itemChecklistDao().insertItemChecklistItems(Collections.singletonList(secondItemRow));
+
+        // one batch emission (once per bulk delete) whose ids include one
+        // with NO child rows at all: the bulk wipe must tolerate it
+        List<ItemState> batch = new ArrayList<>(Arrays.asList(
+                deletedItemState(1L),
+                deletedItemState(3L),
+                deletedItemState(5L)));
+
+        mNotifier.itemsDeleted(batch);
+
+        // the handler processes the event on its executor thread, so poll
+        assertTrue(AndroidTestUtils.await(() ->
+                mDb.itemChecklistDao().findAllItemChecklistItems().isEmpty()));
+        // only the join rows are wiped: the parent checklist survives
+        List<ItemChecklist> checklists = mDb.itemChecklistDao().findAllItemChecklists();
+        assertEquals(1, checklists.size());
+        assertEquals("Batch checklist", checklists.get(0).title);
     }
 
     private ItemState deletedItemState(long itemId) {

@@ -12,6 +12,8 @@ import java.util.concurrent.Future;
 
 import io.reactivex.rxjava3.core.BackpressureStrategy;
 import io.reactivex.rxjava3.core.Flowable;
+import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 import io.reactivex.rxjava3.subjects.BehaviorSubject;
 import io.reactivex.rxjava3.subjects.Subject;
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao;
@@ -114,99 +116,13 @@ public class PagedItemCmd {
             } else {
                 mIsLoadingEmitter.onNext(true);
                 try {
-                    Future<List<Long>> itemTagSearchResult = mExecutorService.submit(
-                            () -> {
-                                List<ItemTag> itemTags = mItemDao.searchItemTag(search);
-                                List<Long> itemIds = new ArrayList<>();
-                                if (!itemTags.isEmpty()) {
-                                    for (ItemTag itemTag : itemTags) {
-                                        itemIds.add(itemTag.itemId);
-                                    }
-                                }
-
-                                return itemIds;
-                            }
-                    );
-                    Future<List<Long>> itemSearchResult = mExecutorService.submit(
-                            () -> {
-                                // the text query is mode-aware: searchItem is
-                                // active-only, so the archived page must search
-                                // with searchArchivedItem instead or it could
-                                // never match by name/description/barcode
-                                List<Item> items = mArchivedOnly
-                                        ? mItemDao.searchArchivedItem(search)
-                                        : mItemDao.searchItem(search);
-                                List<Long> itemIds = new ArrayList<>();
-                                if (!items.isEmpty()) {
-                                    for (Item item : items) {
-                                        itemIds.add(item.id);
-                                    }
-                                }
-                                return itemIds;
-                            }
-                    );
-                    Future<List<Long>> itemLocationSearchResult = mExecutorService.submit(
-                            () -> {
-                                // location-name query: a match expands to the
-                                // matched locations' DESCENDANTS before the
-                                // item lookup, so searching "Kitchen" also
-                                // finds the items filed under "Kitchen >
-                                // Fridge" (same expansion contract as the
-                                // location filter). The search union is
-                                // archive-unfiltered by design; the shared
-                                // post-filter below drops rows across the
-                                // archive boundary.
-                                List<ItemLocation> itemLocations =
-                                        mItemLocationDao.searchItemLocation(search);
-                                if (itemLocations.isEmpty()) {
-                                    return new ArrayList<Long>();
-                                }
-                                List<Long> locationIds = new ArrayList<>();
-                                for (ItemLocation itemLocation : itemLocations) {
-                                    locationIds.add(itemLocation.id);
-                                }
-                                return mItemDao.findItemIdsByLocationIds(
-                                        ItemLocationPaths.expandWithDescendants(
-                                                mItemLocationDao.findAll(), locationIds));
-                            }
-                    );
-                    Set<Long> itemIds = new LinkedHashSet<>();
-                    itemIds.addAll(itemTagSearchResult.get());
-                    itemIds.addAll(itemSearchResult.get());
-                    itemIds.addAll(itemLocationSearchResult.get());
-                    if (mFilterLocationIds != null) {
-                        // a search within location-filtered mode keeps only
-                        // matches in the selected locations or their
-                        // descendants (findItemIdsByLocationIds is never
-                        // empty here: a null/empty location set is
-                        // normalized to no filter, but an empty retention
-                        // result still must not reach the Room IN () below)
-                        itemIds.retainAll(mItemDao.findItemIdsByLocationIds(
-                                expandLocationIdsWithDescendants()));
-                        if (itemIds.isEmpty()) {
-                            mItemStatesEmitter.onNext(new ArrayList<>());
-                            return;
-                        }
-                    }
-                    if (mFilterTags != null) {
-                        // a search within tag-filtered mode keeps only tag
-                        // matches (the resolution never returns an empty
-                        // list here: a null/empty tag set is normalized to
-                        // no filter, but an empty retention result still
-                        // must not reach the Room IN () below)
-                        itemIds.retainAll(resolveTagFilterItemIds());
-                        if (itemIds.isEmpty()) {
-                            mItemStatesEmitter.onNext(new ArrayList<>());
-                            return;
-                        }
-                    }
-                    if (mFilterItemIds != null) {
-                        // a search within filtered mode cannot escape the filtered item set
-                        itemIds.retainAll(mFilterItemIds);
-                        if (itemIds.isEmpty()) {
-                            mItemStatesEmitter.onNext(new ArrayList<>());
-                            return;
-                        }
+                    Set<Long> itemIds = resolveSearchItemIds(search);
+                    // an empty union (or a retention that filtered everything
+                    // out) emits an empty page without touching the DAO -
+                    // Room's IN () throws on an empty collection
+                    if (itemIds.isEmpty()) {
+                        mItemStatesEmitter.onNext(new ArrayList<>());
+                        return;
                     }
                     // The tag- and location-search unions are unfiltered by
                     // design (searchItemTag / searchItemLocation have no
@@ -239,6 +155,99 @@ public class PagedItemCmd {
                 }
             }
         });
+    }
+
+    /**
+     * The search id-resolution core shared by {@link #search(String)} and
+     * {@link #getAllMatchingItemIds()}: the three-leg executor union (tag
+     * matches, mode-aware text matches, location-name matches expanded to
+     * their descendants) retained against the active location/tag/deep-link
+     * filters. Archive-UNFILTERED by design - the callers own the archive
+     * boundary through their post-filters. Runs on this cmd's executor
+     * (the callers' worker thread); must only be called in search mode.
+     */
+    private Set<Long> resolveSearchItemIds(String search) throws Exception {
+        Future<List<Long>> itemTagSearchResult = mExecutorService.submit(
+                () -> {
+                    List<ItemTag> itemTags = mItemDao.searchItemTag(search);
+                    List<Long> itemIds = new ArrayList<>();
+                    if (!itemTags.isEmpty()) {
+                        for (ItemTag itemTag : itemTags) {
+                            itemIds.add(itemTag.itemId);
+                        }
+                    }
+
+                    return itemIds;
+                }
+        );
+        Future<List<Long>> itemSearchResult = mExecutorService.submit(
+                () -> {
+                    // the text query is mode-aware: searchItem is
+                    // active-only, so the archived page must search
+                    // with searchArchivedItem instead or it could
+                    // never match by name/description/barcode
+                    List<Item> items = mArchivedOnly
+                            ? mItemDao.searchArchivedItem(search)
+                            : mItemDao.searchItem(search);
+                    List<Long> itemIds = new ArrayList<>();
+                    if (!items.isEmpty()) {
+                        for (Item item : items) {
+                            itemIds.add(item.id);
+                        }
+                    }
+                    return itemIds;
+                }
+        );
+        Future<List<Long>> itemLocationSearchResult = mExecutorService.submit(
+                () -> {
+                    // location-name query: a match expands to the
+                    // matched locations' DESCENDANTS before the
+                    // item lookup, so searching "Kitchen" also
+                    // finds the items filed under "Kitchen >
+                    // Fridge" (same expansion contract as the
+                    // location filter). The search union is
+                    // archive-unfiltered by design; the shared
+                    // post-filter below drops rows across the
+                    // archive boundary.
+                    List<ItemLocation> itemLocations =
+                            mItemLocationDao.searchItemLocation(search);
+                    if (itemLocations.isEmpty()) {
+                        return new ArrayList<Long>();
+                    }
+                    List<Long> locationIds = new ArrayList<>();
+                    for (ItemLocation itemLocation : itemLocations) {
+                        locationIds.add(itemLocation.id);
+                    }
+                    return mItemDao.findItemIdsByLocationIds(
+                            ItemLocationPaths.expandWithDescendants(
+                                    mItemLocationDao.findAll(), locationIds));
+                }
+        );
+        Set<Long> itemIds = new LinkedHashSet<>();
+        itemIds.addAll(itemTagSearchResult.get());
+        itemIds.addAll(itemSearchResult.get());
+        itemIds.addAll(itemLocationSearchResult.get());
+        if (mFilterLocationIds != null) {
+            // a search within location-filtered mode keeps only
+            // matches in the selected locations or their
+            // descendants (findItemIdsByLocationIds is never
+            // empty here: a null/empty location set is
+            // normalized to no filter)
+            itemIds.retainAll(mItemDao.findItemIdsByLocationIds(
+                    expandLocationIdsWithDescendants()));
+        }
+        if (mFilterTags != null) {
+            // a search within tag-filtered mode keeps only tag
+            // matches (the resolution never returns an empty
+            // list here: a null/empty tag set is normalized to
+            // no filter)
+            itemIds.retainAll(resolveTagFilterItemIds());
+        }
+        if (mFilterItemIds != null) {
+            // a search within filtered mode cannot escape the filtered item set
+            itemIds.retainAll(mFilterItemIds);
+        }
+        return itemIds;
     }
 
     public void loadNextPage() {
@@ -285,13 +294,45 @@ public class PagedItemCmd {
             // archived-items page: archived rows only
             return new ArrayList<>(mItemDao.findArchivedItemStatesWithLimit(mLimit, mQueryOrderBy));
         }
-        // Running scope across the user-facing id-set filters. Each filter
-        // TYPE OR-unions its own matches (any selected location / any
-        // selected tag), while every active type then intersects the running
-        // set - so choices within a type widen the result and different
-        // types narrow it. mFilterItemIds (the deep-link filtered mode) is
-        // folded in at the first step: nothing a user picks on top can
-        // escape that pinned set.
+        Set<Long> scopedItemIds = resolveFilterScopedItemIds();
+        if (scopedItemIds != null) {
+            // an empty match (or an empty intersection) filters everything
+            // out; Room's IN () throws on an empty list, so short-circuit
+            // without touching the DAO
+            if (scopedItemIds.isEmpty()) {
+                return new ArrayList<>();
+            }
+            // Every filtered branch (tag / location / deep-link pin) ends in
+            // the same unbounded chunked fetch: the filtered set IS the
+            // result the user asked for, so the page limit is ignored here.
+            // The unions are archive-unfiltered by design, so the
+            // post-filter keeps a match from crossing the archive boundary -
+            // same contract as the search() post-filter. The unions are
+            // user-data-sized (one tag/location can match arbitrarily many
+            // items), so the fetch goes through the chunked DAO wrapper -
+            // the single-statement IN () would exceed the SQLite bind cap
+            // and executeLoad's catch would swallow it into an empty page.
+            return new ArrayList<>(filterByArchiveMode(mItemDao.findItemStatesByIdsChunked(
+                    new ArrayList<>(scopedItemIds), mQueryOrderBy)));
+        }
+        return new ArrayList<>(mItemDao.findItemStateWithLimit(mLimit, mQueryOrderBy));
+    }
+
+    /**
+     * The non-search id-resolution core shared by {@link #loadItems()} and
+     * {@link #getAllMatchingItemIds()}: running scope across the
+     * user-facing id-set filters. Each filter TYPE OR-unions its own
+     * matches (any selected location / any selected tag), while every
+     * active type then intersects the running set - so choices within a
+     * type widen the result and different types narrow it.
+     * mFilterItemIds (the deep-link filtered mode) is folded in at the
+     * first step: nothing a user picks on top can escape that pinned set.
+     * Archive-UNFILTERED - the callers own the archive boundary through
+     * their post-filters. Returns null when NO id-set filter is active
+     * (the caller's plain path); an EMPTY set filters everything out and
+     * must never reach a Room IN () query.
+     */
+    private Set<Long> resolveFilterScopedItemIds() {
         Set<Long> scopedItemIds = null;
         if (mFilterLocationIds != null) {
             scopedItemIds = new LinkedHashSet<>(mItemDao.findItemIdsByLocationIds(
@@ -304,24 +345,14 @@ public class PagedItemCmd {
             // out; Room's IN () throws on an empty list, so short-circuit
             // without touching the DAO
             if (scopedItemIds.isEmpty()) {
-                return new ArrayList<>();
+                return scopedItemIds;
             }
         }
         if (mFilterTags != null) {
             // tag filter: the ids matching the selected tags (OR-union, or
             // the AND-intersection when match-all is on - see
             // {@link #resolveTagFilterItemIds}), retained against the scoped
-            // set (locations + deep-link ids) when one is active. The unions
-            // and the id lookup below are archive-unfiltered by design, so
-            // the post-filter is what keeps a tag match from crossing the
-            // archive boundary - same contract as the search() post-filter.
-            // Like the scoped filters above, the page limit is ignored here:
-            // the filtered set IS the result the user asked for, and since
-            // the union is user-data-sized (one tag can match arbitrarily
-            // many items) the fetch goes through the chunked DAO wrapper -
-            // the single-statement IN () would exceed the SQLite bind cap on
-            // big sets and executeLoad's catch would swallow it into an
-            // empty page.
+            // set (locations + deep-link ids) when one is active
             Set<Long> tagItemIds = new LinkedHashSet<>(resolveTagFilterItemIds());
             if (scopedItemIds != null) {
                 tagItemIds.retainAll(scopedItemIds);
@@ -329,43 +360,87 @@ public class PagedItemCmd {
                 // a tag filter within filtered mode cannot escape the filtered item set
                 tagItemIds.retainAll(mFilterItemIds);
             }
-            // an empty match (or an empty intersection) filters everything
-            // out; Room's IN () throws on an empty list, so short-circuit
-            // without touching the DAO
-            if (tagItemIds.isEmpty()) {
-                return new ArrayList<>();
-            }
-            return new ArrayList<>(filterByArchiveMode(mItemDao.findItemStatesByIdsChunked(
-                    new ArrayList<>(tagItemIds), mQueryOrderBy)));
+            return tagItemIds;
         }
         if (scopedItemIds != null) {
-            // location-only filter: same archive post-filter and chunked
-            // fetch contract as the tag path above (the location union is
-            // archive-unfiltered and user-data-sized)
-            return new ArrayList<>(filterByArchiveMode(mItemDao.findItemStatesByIdsChunked(
-                    new ArrayList<>(scopedItemIds), mQueryOrderBy)));
+            return scopedItemIds;
         }
         if (mFilterItemIds != null) {
             // an empty filter matches nothing; Room's IN () throws on an empty
             // list, so short-circuit without touching the DAO
-            if (mFilterItemIds.isEmpty()) {
+            return new LinkedHashSet<>(mFilterItemIds);
+        }
+        return null;
+    }
+
+    /**
+     * Resolves the FULL id set matching the CURRENT query state with NO
+     * page limit - the bulk-action select-all's source of truth. Branches
+     * exactly like {@link #refresh()}: search mode reuses the
+     * {@link #resolveSearchItemIds} union (with the same deep-link
+     * retention) and post-filters it through the fetched states; otherwise
+     * the archived side or the extracted loadItems() filter core is
+     * resolved to ids, with the plain path's LIMIT query replaced by the
+     * archive-aware {@link ItemDao#findAllItemIds}. Returns a
+     * LinkedHashSet-backed list (deduplicated, stable order: sort order for
+     * the state-filtered paths, rowid order for the plain archive-side
+     * fetches).
+     */
+    public Single<List<Long>> getAllMatchingItemIds() {
+        return Single.fromCallable(() -> {
+            if (isSearching()) {
+                Set<Long> itemIds = resolveSearchItemIds(mSearch);
+                if (itemIds.isEmpty()) {
+                    return new ArrayList<Long>();
+                }
+                return filterByArchiveModeToIds(itemIds);
+            }
+            return resolveNonSearchMatchingItemIds();
+        }).subscribeOn(Schedulers.from(mExecutorService));
+    }
+
+    /**
+     * The non-search side of {@link #getAllMatchingItemIds()}: the
+     * extracted {@link #loadItems()} id-resolution core with the plain
+     * path's LIMIT query replaced by the unbounded archive-aware id list.
+     */
+    private List<Long> resolveNonSearchMatchingItemIds() {
+        if (mArchivedOnly) {
+            // archived-items page: archived rows only (the filters the
+            // active page applies are loadItems-invisible here too)
+            return new ArrayList<>(new LinkedHashSet<>(mItemDao.findAllItemIds(true)));
+        }
+        Set<Long> scopedItemIds = resolveFilterScopedItemIds();
+        if (scopedItemIds != null) {
+            // an empty match (or an empty intersection) filters everything
+            // out; Room's IN () throws on an empty list, so short-circuit
+            // without touching the DAO
+            if (scopedItemIds.isEmpty()) {
                 return new ArrayList<>();
             }
-            // filtered mode: only these items regardless of the page limit.
-            // The deep-link producers (alert rows, dashboard locations row)
-            // hand over active-only id sets by contract, so the fetch
-            // honors the archive boundary by construction; the post-filter
-            // keeps this branch honest if a future producer forgets - same
-            // archive-boundary ownership as the tag and location branches
-            // above. The dashboard locations row pins EVERY located active
-            // item - an unbounded, user-data-sized id set - so the fetch
-            // must go through the chunked wrapper: a single IN () statement
-            // would exceed the SQLite bind cap and executeLoad's catch
-            // would silently swallow it into an empty page.
-            return new ArrayList<>(filterByArchiveMode(mItemDao.findItemStatesByIdsChunked(
-                    new ArrayList<>(mFilterItemIds), mQueryOrderBy)));
+            // the filter unions are archive-unfiltered by design, so the
+            // archive post-filter must run here too - same contract as
+            // loadItems()
+            return filterByArchiveModeToIds(scopedItemIds);
         }
-        return new ArrayList<>(mItemDao.findItemStateWithLimit(mLimit, mQueryOrderBy));
+        return new ArrayList<>(new LinkedHashSet<>(mItemDao.findAllItemIds(false)));
+    }
+
+    /**
+     * Applies {@link #filterByArchiveMode(List)} to an id set by fetching
+     * the states (chunked, user-data-sized union) and mapping the
+     * surviving ones back to ids - the archive boundary of the union
+     * queries is the caller's post-filter, and the flag needed for it
+     * lives on the states, not the ids.
+     */
+    private List<Long> filterByArchiveModeToIds(Set<Long> itemIds) {
+        List<ItemState> itemStates = filterByArchiveMode(
+                mItemDao.findItemStatesByIdsChunked(new ArrayList<>(itemIds), mQueryOrderBy));
+        Set<Long> matchingItemIds = new LinkedHashSet<>();
+        for (ItemState itemState : itemStates) {
+            matchingItemIds.add(itemState.getItemId());
+        }
+        return new ArrayList<>(matchingItemIds);
     }
 
     public ArrayList<ItemState> getAllItems() {

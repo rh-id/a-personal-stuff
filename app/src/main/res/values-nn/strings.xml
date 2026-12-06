@@ -243,4 +243,21 @@
     <string name="open_in_open_products_facts">Opna i Open Products Facts</string>
     <string name="open_in_open_pet_facts">Opna i Open Pet Food Facts</string>
     <string name="open_product_online">Sjå produktet på nettet</string>
+
+
+    <!-- Masseredigering av gjenstandlista: konteksthandlingslinje for val
+         + fleirval av merke -->
+    <string name="action_add_tags">Legg til merke</string>
+    <string name="action_remove_tags">Fjern merke</string>
+    <string name="action_set_location">Vel plassering</string>
+    <string name="title_select_tags">Vel merke</string>
+    <string name="action_add_new_tag">Legg til nytt merke</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Er du sikker på at du vil slette %1$d gjenstand? Alt som er registrert om den vert òg sletta.</item>
+        <item quantity="other">Er du sikker på at du vil slette %1$d gjenstandar? Alt som er registrert om dei vert òg sletta.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d vald</item>
+        <item quantity="other">%1$d valde</item>
+    </plurals>
 </resources>

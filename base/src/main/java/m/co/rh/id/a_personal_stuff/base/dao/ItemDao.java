@@ -342,6 +342,235 @@ public abstract class ItemDao {
     @Query("SELECT * FROM item_location WHERE id IN (:locationIds)")
     protected abstract List<ItemLocation> findItemLocationsByLocationIds(List<Long> locationIds);
 
+    // bulk-edit (select-all) write family: every public wrapper takes ONE
+    // chunk of ids (the callers chunk through {@link #chunkIds}, see
+    // {@link #SQLITE_IN_CHUNK_SIZE}) and short-circuits a null/empty id
+    // list to 0 WITHOUT reaching the IN (...) (Room binds one ? per
+    // element, so an empty collection is invalid SQL - the same contract
+    // as the read unions above). The updated_date_time bump travels in the
+    // same UPDATE as the change (the IN(...) generalization of
+    // ItemLocationDao#unlocateItems' discipline, mirroring
+    // updateItem), so list sorts stay consistent after a bulk edit.
+
+    /**
+     * Bulk archive/unarchive toggle (the IN(...) generalization of
+     * {@code ArchiveItemCmd}'s per-item update): the flag and the
+     * updated_date_time bump land in ONE UPDATE. ONE chunk of ids per
+     * call - callers chunk through {@link #chunkIds} (see
+     * {@link #SQLITE_IN_CHUNK_SIZE}). A null or empty id list returns 0
+     * without touching the database. Returns the number of item rows
+     * toggled.
+     */
+    public int setArchivedByIds(List<Long> itemIds, boolean archived, Date updatedDateTime) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return 0;
+        }
+        return setArchivedByIdsChunk(itemIds, archived, updatedDateTime);
+    }
+
+    @TypeConverters({Converter.class})
+    @Query("UPDATE item SET archived = :archived, updated_date_time = :updatedDateTime" +
+            " WHERE id IN (:itemIds)")
+    protected abstract int setArchivedByIdsChunk(List<Long> itemIds, boolean archived,
+                                                 Date updatedDateTime);
+
+    /**
+     * Bulk move/clear of the items' location (the IN(...) generalization
+     * of ItemLocationDao#unlocateItems, which stays untouched - it owns
+     * its location-delete transaction): a non-null {@code locationId}
+     * moves every given item INTO that location, a null one CLEARS their
+     * location (the same "null = no location" convention as
+     * Item#locationId). No parent/child expansion here - the caller
+     * resolves the target location itself. ONE chunk of ids per call -
+     * callers chunk through {@link #chunkIds} (see
+     * {@link #SQLITE_IN_CHUNK_SIZE}). A null or empty id list returns 0
+     * without touching the database. Returns the number of item rows
+     * moved/cleared.
+     */
+    public int setLocationIdByIds(List<Long> itemIds, Long locationId, Date updatedDateTime) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return 0;
+        }
+        return setLocationIdByIdsChunk(itemIds, locationId, updatedDateTime);
+    }
+
+    @TypeConverters({Converter.class})
+    @Query("UPDATE item SET location_id = :locationId, updated_date_time = :updatedDateTime" +
+            " WHERE id IN (:itemIds)")
+    protected abstract int setLocationIdByIdsChunk(List<Long> itemIds, Long locationId,
+                                                   Date updatedDateTime);
+
+    /**
+     * Bulk add of ONE tag to ONE chunk of items in a single
+     * INSERT...SELECT: the SELECT feeds the item rows and the NOT IN
+     * sub-select skips every item already carrying the tag, so an
+     * existing tag is never duplicated. The dedup is BINARY-EXACT (SQLite's
+     * default BINARY comparison - no collation is declared on the tag
+     * column): tag matching is case-sensitive app-wide and case-variants
+     * still coexist, exactly like the single-item add, which does no dedup
+     * at all. The sub-select's {@code item_id IS NOT NULL} guard is
+     * load-bearing: item_tag.item_id is nullable in the schema, and a
+     * single NULL row in a NOT IN sub-select would silently match nothing
+     * and skip EVERY insert. ONE chunk of ids per call - callers chunk
+     * through {@link #chunkIds} (see {@link #SQLITE_IN_CHUNK_SIZE}). A null
+     * or empty id list is a no-op that never touches the database (Room
+     * restricts INSERT queries to void/rowid returns, so there is no
+     * inserted-row count; callers verify effects through reads).
+     */
+    public void addTagToItemIds(String tag, List<Long> itemIds, Date createdDateTime) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return;
+        }
+        addTagToItemIdsChunk(tag, itemIds, createdDateTime);
+    }
+
+    @TypeConverters({Converter.class})
+    @Query("INSERT INTO item_tag (item_id, tag, created_date_time)" +
+            " SELECT id, :tag, :createdDateTime FROM item" +
+            " WHERE id IN (:itemIds)" +
+            " AND id NOT IN (SELECT item_id FROM item_tag WHERE tag = :tag" +
+            " AND item_id IS NOT NULL)")
+    protected abstract void addTagToItemIdsChunk(String tag, List<Long> itemIds,
+                                                 Date createdDateTime);
+
+    /**
+     * Bulk remove of ONE tag from ONE chunk of items: rows not carrying
+     * the tag simply do not match (removing an absent tag is a no-op, not
+     * an error). ONE chunk of ids per call - callers chunk through
+     * {@link #chunkIds} (see {@link #SQLITE_IN_CHUNK_SIZE}). A null or
+     * empty id list returns 0 without touching the database. Returns the
+     * number of item_tag rows deleted.
+     */
+    public int removeTagFromItemIds(String tag, List<Long> itemIds) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return 0;
+        }
+        return removeTagFromItemIdsChunk(tag, itemIds);
+    }
+
+    @Query("DELETE FROM item_tag WHERE tag = :tag AND item_id IN (:itemIds)")
+    protected abstract int removeTagFromItemIdsChunk(String tag, List<Long> itemIds);
+
+    // bulk-edit (select-all) transactional operations: ONE @Transaction per
+    // bulk op, spanning fetch -> chunked writes -> (where applicable)
+    // post-write re-fetch, so a mid-loop failure rolls the WHOLE operation
+    // back instead of leaving a partial commit (same all-or-nothing shape
+    // as ItemLocationDao#deleteLocation, whose foreign-table helpers live
+    // in this DAO for exactly that reason). The transaction is
+    // thread-confined: the commands run these on their executor thread and
+    // broadcast strictly AFTER the method (and with it the transaction)
+    // returns.
+
+    /**
+     * Deletes every given item in ONE transaction: the complete pre-delete
+     * states are fetched INSIDE the transaction (removing the
+     * fetch/delete interleave window), then
+     * {@link #deleteItem(ItemState)} runs per state - identical per-state
+     * semantics (item row + base child rows), now all-or-nothing: any
+     * failure rolls back every delete. Returns the pre-delete states (the
+     * payloads the caller broadcasts after the transaction commits). A
+     * null or empty id list resolves to an empty list.
+     */
+    @Transaction
+    public List<ItemState> deleteItemStatesByIds(List<Long> itemIds) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<ItemState> itemStates = findItemStatesByIdsChunked(itemIds, null);
+        for (ItemState itemState : itemStates) {
+            deleteItem(itemState);
+        }
+        return itemStates;
+    }
+
+    /**
+     * Archive/unarchive toggle for a whole id set in ONE transaction: the
+     * complete states are fetched inside the transaction, then
+     * {@link #setArchivedByIds(List, boolean, Date)} runs per id chunk
+     * with the caller's ONE shared timestamp. Returns the fetched
+     * (pre-write) states - the caller patches the flag/timestamp onto them
+     * for the emission. Any failure rolls back every toggle. A null or
+     * empty id list resolves to an empty list.
+     */
+    @Transaction
+    public List<ItemState> setArchivedStatesByIds(List<Long> itemIds, boolean archived,
+                                                  Date now) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<ItemState> itemStates = findItemStatesByIdsChunked(itemIds, null);
+        for (List<Long> chunk : chunkIds(itemIds)) {
+            setArchivedByIds(chunk, archived, now);
+        }
+        return itemStates;
+    }
+
+    /**
+     * Location move/clear for a whole id set in ONE transaction: the
+     * chunked writes run first, then the affected states are RE-FETCHED
+     * INSIDE the transaction so the returned payloads carry the NEW
+     * location (a pre-write snapshot would render stale location
+     * breadcrumbs). Any failure rolls back every move. A null or empty id
+     * list resolves to an empty list.
+     */
+    @Transaction
+    public List<ItemState> setLocationIdStatesByIds(List<Long> itemIds, Long locationId,
+                                                    Date now) {
+        if (itemIds == null || itemIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        for (List<Long> chunk : chunkIds(itemIds)) {
+            setLocationIdByIds(chunk, locationId, now);
+        }
+        return findItemStatesByIdsChunked(itemIds, null);
+    }
+
+    /**
+     * Bulk tag add for a whole id set in ONE transaction: every tag is
+     * added per {@link #addTagToItemIds(String, List, Date)} chunk call
+     * (tag x chunk), then the affected states are RE-FETCHED INSIDE the
+     * transaction so the returned payloads carry the NEW tag rows. Any
+     * failure rolls back every insert. A null or empty id OR tag list
+     * resolves to an empty list without any write.
+     */
+    @Transaction
+    public List<ItemState> addTagStatesToItemIds(List<Long> itemIds, List<String> tags,
+                                                 Date now) {
+        if (itemIds == null || itemIds.isEmpty()
+                || tags == null || tags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        for (String tag : tags) {
+            for (List<Long> chunk : chunkIds(itemIds)) {
+                addTagToItemIds(tag, chunk, now);
+            }
+        }
+        return findItemStatesByIdsChunked(itemIds, null);
+    }
+
+    /**
+     * Bulk tag remove for a whole id set in ONE transaction - the exact
+     * mirror of {@link #addTagStatesToItemIds(List, List, Date)}: every
+     * tag is removed per {@link #removeTagFromItemIds(String, List)} chunk
+     * call (tag x chunk), then the affected states are RE-FETCHED INSIDE
+     * the transaction so the returned payloads carry the REDUCED tag rows.
+     * Any failure rolls back every delete. A null or empty id OR tag list
+     * resolves to an empty list without any write.
+     */
+    @Transaction
+    public List<ItemState> removeTagStatesFromItemIds(List<Long> itemIds, List<String> tags) {
+        if (itemIds == null || itemIds.isEmpty()
+                || tags == null || tags.isEmpty()) {
+            return new ArrayList<>();
+        }
+        for (String tag : tags) {
+            for (List<Long> chunk : chunkIds(itemIds)) {
+                removeTagFromItemIds(tag, chunk);
+            }
+        }
+        return findItemStatesByIdsChunked(itemIds, null);
+    }
+
     /**
      * Exact (=) barcode match, most-recent-first (created DESC, id DESC as
      * the tiebreaker): used by the scan-to-recall lookups. Deliberately
@@ -544,6 +773,26 @@ public abstract class ItemDao {
 
     @Query("SELECT id FROM item")
     public abstract List<Long> getAllItemIds();
+
+    /**
+     * The archive-aware select-all id list: every item id on the given
+     * archive side ({@code archivedOnly = true} pins the ARCHIVED rows,
+     * false the ACTIVE ones) - the bulk edit's select-all resolves its id
+     * set through this variant, which must respect the same archive
+     * boundary as the list the user sees. The overlap with
+     * {@link #getAllItemIds()} in the unfiltered-looking shape is
+     * deliberate: getAllItemIds is the export/backup shape (no archive
+     * parameter at all), this one is its archive-aware sibling. No ORDER
+     * BY: consumers treat the result as a set (deduplicated, stable
+     * rowid-ordered via LinkedHashSet), matching the unfiltered sibling's
+     * contract.
+     */
+    public List<Long> findAllItemIds(boolean archivedOnly) {
+        String sql = archivedOnly
+                ? "SELECT id FROM item WHERE archived = 1"
+                : "SELECT id FROM item WHERE archived = 0";
+        return findItemIdsRaw(new SimpleSQLiteQuery(sql));
+    }
 
     /**
      * Active items only: archived items must not surface in the dashboard

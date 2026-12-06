@@ -24,6 +24,10 @@ public class ItemChangeNotifier {
     private Subject<ItemLocation> mAddedItemLocationSubject;
     private Subject<ItemLocation> mUpdatedItemLocationSubject;
     private Subject<ItemLocation> mDeletedItemLocationSubject;
+    private Subject<List<ItemState>> mItemsUpdatedSubject;
+    private Subject<List<ItemState>> mItemsDeletedSubject;
+    private Subject<List<ItemState>> mItemsArchivedSubject;
+    private Subject<List<ItemState>> mItemsUnarchivedSubject;
 
     public ItemChangeNotifier() {
         mAddedSubject = PublishSubject.<ItemState>create().toSerialized();
@@ -31,6 +35,10 @@ public class ItemChangeNotifier {
         mDeletedSubject = PublishSubject.<ItemState>create().toSerialized();
         mArchivedSubject = PublishSubject.<ItemState>create().toSerialized();
         mUnarchivedSubject = PublishSubject.<ItemState>create().toSerialized();
+        mItemsUpdatedSubject = PublishSubject.<List<ItemState>>create().toSerialized();
+        mItemsDeletedSubject = PublishSubject.<List<ItemState>>create().toSerialized();
+        mItemsArchivedSubject = PublishSubject.<List<ItemState>>create().toSerialized();
+        mItemsUnarchivedSubject = PublishSubject.<List<ItemState>>create().toSerialized();
         mDeletedItemImagesSubject = PublishSubject.<List<ItemImage>>create().toSerialized();
         mAddedItemImageSubject = PublishSubject.<ItemImage>create().toSerialized();
         mDeletedItemTagSubject = PublishSubject.<ItemTag>create().toSerialized();
@@ -81,8 +89,18 @@ public class ItemChangeNotifier {
     }
 
     /**
-     * Emits the affected item on any item add/update/delete/archive/unarchive.
-     * Convenience for consumers that only need to know "something about this item changed".
+     * Emits the affected item on any item add/update/delete/archive/unarchive
+     * (singular and batch emissions, the latter flattened to their member
+     * states). Convenience for consumers that only need to know "something
+     * about this item changed". Its consumers (DashboardCmd,
+     * StatisticsPage, StockMovementsListSV) are all refresh-style: they
+     * re-read derived data per emission and never patch rows from the
+     * payload, so a batch emission must remain DERIVED-DATA REFRESH SAFE -
+     * each flattened member is a complete ItemState carrying the same
+     * flow semantics as its source batch flow (a flattened
+     * {@link #getDeletedItemsFlow()} member means "item + all module child
+     * data wiped", exactly like the singular flow), so a consumer can treat
+     * a batch-driven burst like the equivalent series of singular events.
      */
     public Flowable<ItemState> getAnyItemChangeFlow() {
         return Flowable.mergeArray(
@@ -90,7 +108,11 @@ public class ItemChangeNotifier {
                 getUpdatedItemFlow(),
                 getDeletedItemFlow(),
                 getArchivedItemFlow(),
-                getUnarchivedItemFlow());
+                getUnarchivedItemFlow(),
+                getUpdatedItemsFlow().flatMapIterable(itemStates -> itemStates),
+                getDeletedItemsFlow().flatMapIterable(itemStates -> itemStates),
+                getArchivedItemsFlow().flatMapIterable(itemStates -> itemStates),
+                getUnarchivedItemsFlow().flatMapIterable(itemStates -> itemStates));
     }
 
     public void itemImageDeleted(List<ItemImage> itemImages) {
@@ -157,5 +179,73 @@ public class ItemChangeNotifier {
 
     public Flowable<ItemLocation> getDeletedItemLocationFlow() {
         return Flowable.fromObservable(mDeletedItemLocationSubject, BackpressureStrategy.BUFFER);
+    }
+
+    // batch (bulk-edit) item flows: the list-valued mirrors of the five
+    // singular item flows above. A batch payload is a list of COMPLETE
+    // ItemStates (item row + images + tags + resolved location), cloned by
+    // the emitting command, and it is emitted ONCE per bulk operation -
+    // never per item. Batch flows carry the same per-item semantics as
+    // their singular counterparts.
+
+    /**
+     * Emits the complete post-write states of every item changed by a bulk
+     * operation that is neither an archive toggle nor a delete (bulk
+     * location move, bulk tag add/remove). Like
+     * {@link #itemUpdated(ItemState)}: subscribers patch their in-memory
+     * rows from the payload or refresh the referenced item - the states
+     * carry what the write produced, not a pre-write snapshot.
+     */
+    public void itemsUpdated(List<ItemState> itemStates) {
+        mItemsUpdatedSubject.onNext(itemStates);
+    }
+
+    public Flowable<List<ItemState>> getUpdatedItemsFlow() {
+        return Flowable.fromObservable(mItemsUpdatedSubject, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Emits the pre-delete complete states wiped by a bulk delete. Same
+     * hard semantics as {@link #itemDeleted(ItemState)}: the item row AND
+     * ALL module child data (the six module tables) are gone once this
+     * flows - the module event handlers listening to
+     * {@link #getDeletedItemFlow()} are the wipe mechanism, so a bulk
+     * delete NEVER emits here while any child rows survive.
+     */
+    public void itemsDeleted(List<ItemState> itemStates) {
+        mItemsDeletedSubject.onNext(itemStates);
+    }
+
+    public Flowable<List<ItemState>> getDeletedItemsFlow() {
+        return Flowable.fromObservable(mItemsDeletedSubject, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Emits the complete post-write states of every item a bulk operation
+     * archived. Same semantics as {@link #itemArchived(ItemState)}: the
+     * row is toggled IN PLACE (no child data touched), so these flows
+     * NEVER carry deleted semantics - nothing may react to them by wiping
+     * child rows.
+     */
+    public void itemsArchived(List<ItemState> itemStates) {
+        mItemsArchivedSubject.onNext(itemStates);
+    }
+
+    public Flowable<List<ItemState>> getArchivedItemsFlow() {
+        return Flowable.fromObservable(mItemsArchivedSubject, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Emits the complete post-write states of every item a bulk operation
+     * unarchived. Same semantics as {@link #itemUnarchived(ItemState)}
+     * (and the sibling {@link #itemsArchived(List)}): the row is toggled
+     * IN PLACE, so these flows NEVER carry deleted semantics.
+     */
+    public void itemsUnarchived(List<ItemState> itemStates) {
+        mItemsUnarchivedSubject.onNext(itemStates);
+    }
+
+    public Flowable<List<ItemState>> getUnarchivedItemsFlow() {
+        return Flowable.fromObservable(mItemsUnarchivedSubject, BackpressureStrategy.BUFFER);
     }
 }

@@ -243,4 +243,20 @@
     <string name="open_in_open_products_facts">Ava Open Products Facts</string>
     <string name="open_in_open_pet_facts">Ava Open Pet Food Facts</string>
     <string name="open_product_online">Vaata toodet veebis</string>
+
+    <!-- Esemete loendi hulkmuuendus: valiku kontekstitegevusriba +
+         siltide mitmikvalik -->
+    <string name="action_add_tags">Lisa silte</string>
+    <string name="action_remove_tags">Eemalda silte</string>
+    <string name="action_set_location">Määra asukoht</string>
+    <string name="title_select_tags">Vali sildid</string>
+    <string name="action_add_new_tag">Lisa uus silt</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Kas oled kindel, et soovid kustutada %1$d ese? Kõik selle kohta salvestatu kustutatakse samuti.</item>
+        <item quantity="other">Kas oled kindel, et soovid kustutada %1$d eset? Kõik nende kohta salvestatu kustutatakse samuti.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d valitud</item>
+        <item quantity="other">%1$d valitud</item>
+    </plurals>
 </resources>

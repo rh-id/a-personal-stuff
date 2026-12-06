@@ -11,6 +11,13 @@
         <item name="colorOnSecondary">@color/black</item>
         <!-- Status bar color. -->
         <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <!-- Selection contextual action bar FLOATS over the content instead
+             of pushing it down: an overlay CAB does not re-apply content
+             insets on show/hide, so the list no longer vertically jumps when
+             the bar opens/closes (the ItemsPages hide their app-bar container
+             while the CAB is up, so the floating bar occupies the toolbar's
+             spot). -->
+        <item name="windowActionModeOverlay">true</item>
         <!-- Customize your theme here. -->
         <item name="android:textColor">@color/gray_700</item>
     </style>

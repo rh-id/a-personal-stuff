@@ -22,6 +22,7 @@ import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.os.ConfigurationCompat;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.chip.Chip;
 
 import java.io.File;
@@ -128,6 +129,23 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
     private transient OnItemDeleteClicked mOnItemDeleteClicked;
     private transient OnItemDuplicateClicked mOnItemDuplicateClicked;
     private transient OnItemArchiveClicked mOnItemArchiveClicked;
+    private transient OnItemLongClicked mOnItemLongClicked;
+    /**
+     * Whether this card is in bulk-selection mode: the checkbox shows, the
+     * action buttons hide, and the whole card becomes the selection toggle
+     * (the checked-id set is owned by the hosting ItemListSV — this flag
+     * only drives the visuals and the click routing). Transient: the mode
+     * is re-pushed into the rows after a process-death restore via
+     * ItemRecyclerViewAdapter.setRowSelectionMode.
+     */
+    private transient boolean mSelectionMode;
+    /**
+     * Whether the bound item is currently checked (drives the selection
+     * checkbox; meaningful only while {@link #mSelectionMode} is set, but
+     * kept current regardless so entering the mode later renders the right
+     * checkmark).
+     */
+    private transient boolean mSelected;
     /**
      * The hosting list's id→breadcrumb map for the location badge, handed
      * down via {@link #setLocationPaths(Map)} (ItemListSV → adapter → this,
@@ -196,6 +214,19 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         // different inflation. All views below always exist.
         View rootLayout = activity.getLayoutInflater().inflate(R.layout.item_item, container, false);
         rootLayout.setOnClickListener(this);
+        // Bulk-selection mode: the WHOLE card is the touch target (the
+        // checkbox itself is non-clickable, see item_item.xml), so the
+        // long-press lives on the root and just reports upward — the
+        // hosting list decides whether a long-press means anything
+        // (it toggles only while selection is already active).
+        rootLayout.setOnLongClickListener(view -> {
+            if (mOnItemLongClicked != null) {
+                mOnItemLongClicked.itemItemSv_onItemLongClicked(mItemState.getValue());
+                return true;
+            }
+            return false;
+        });
+        MaterialCheckBox checkboxSelect = rootLayout.findViewById(R.id.checkbox_select);
         // ConstraintSet operates on the ConstraintLayout child, not the CardView root.
         ConstraintLayout constraintRoot =
                 rootLayout.findViewById(R.id.constraint_root);
@@ -255,20 +286,89 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         // live view's constraints is unambiguous).
         ConstraintSet detailedSet = new ConstraintSet();
         detailedSet.clone(constraintRoot);
+        // Bulk-selection variant of the detailed set: the checkbox becomes
+        // visible at the card's start and every content row that normally
+        // anchors to the card's start is re-anchored to the checkbox's END, so
+        // thumbnail-less rows never draw the checkbox OVER the name/badge/tag
+        // chips (Phase D finding). A padding-based indent cannot do this — the
+        // checkbox lives inside the padded root, so it would shift WITH the
+        // content and still overlap. applyTo (not padding) also reliably
+        // re-runs ConstraintLayout's solver on already-laid-out rows. The
+        // thumbnail keeps its full-width overlay: the checkbox sits on its
+        // corner (standard selection UI), and the count badges stay
+        // end-anchored. The XML 16dp start margin (text_margin) is what
+        // keeps a breathing gap after the checkbox — but connect() RESETS
+        // the margins of the anchors it touches (the END connect resets the
+        // end margin too), so every view's original margins are captured
+        // BEFORE re-anchoring and explicitly re-applied on the selection
+        // set right after.
+        ConstraintSet detailedSelectionSet = new ConstraintSet();
+        detailedSelectionSet.clone(detailedSet);
+        detailedSelectionSet.setVisibility(R.id.checkbox_select, View.VISIBLE);
+        int[] shiftedViews = {R.id.text_expired_date_time, R.id.text_name,
+                R.id.text_amount, R.id.text_price, R.id.text_barcode,
+                R.id.container_tag_display, R.id.container_location_display};
+        for (int shiftedViewId : shiftedViews) {
+            View shiftedView = constraintRoot.findViewById(shiftedViewId);
+            ViewGroup.MarginLayoutParams shiftedLp =
+                    (ViewGroup.MarginLayoutParams) shiftedView.getLayoutParams();
+            int startMargin = shiftedLp.getMarginStart();
+            int endMargin = shiftedLp.getMarginEnd();
+            detailedSelectionSet.connect(shiftedViewId, ConstraintSet.START,
+                    R.id.checkbox_select, ConstraintSet.END);
+            // the match_parent text rows must become match-constrained so the
+            // re-anchored start actually shrinks their width instead of
+            // overflowing past the card edge
+            detailedSelectionSet.constrainWidth(shiftedViewId,
+                    ConstraintSet.MATCH_CONSTRAINT);
+            detailedSelectionSet.connect(shiftedViewId, ConstraintSet.END,
+                    ConstraintSet.PARENT_ID, ConstraintSet.END);
+            // re-apply the XML margins the connects above wiped: the 16dp
+            // text_margin keeps the gap after the checkbox, the end margin
+            // keeps the distance from the card edge
+            detailedSelectionSet.setMargin(shiftedViewId, ConstraintSet.START,
+                    startMargin);
+            detailedSelectionSet.setMargin(shiftedViewId, ConstraintSet.END,
+                    endMargin);
+        }
+        // In normal mode the 48dp action-button row under the pill forms the
+        // card's bottom band; in selection mode that row is fully GONE, so
+        // the pill (now the bottom-most element) lands flush on the card's
+        // inner bottom edge. Anchor the pill's bottom to the parent with the
+        // same 16dp rhythm the rows above it use, restoring the bottom
+        // breathing room. Location-less cards hide the pill entirely; the
+        // collapsed anchor's margins nudge their bottom spacing by ~3dp and
+        // leave the layout otherwise unchanged.
+        detailedSelectionSet.connect(R.id.container_location_display,
+                ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID,
+                ConstraintSet.BOTTOM, activity.getResources().getDimensionPixelSize(
+                        m.co.rh.id.a_personal_stuff.base.R.dimen.text_margin));
         mRxDisposer.add("createView_onCompactChanged",
                 mCompact.getSubject()
                         .observeOn(AndroidSchedulers.mainThread())
                         .subscribe(compact -> {
-                            ConstraintSet set = compact ? compactSet : detailedSet;
+                            ConstraintSet set = compact ? compactSet
+                                    : (mSelectionMode ? detailedSelectionSet : detailedSet);
                             set.applyTo(constraintRoot);
                             // button_edit/button_delete/button_archive live nested inside
                             // the action container, so ConstraintSet (which targets direct
                             // children) can't reliably change their visibility — do it
-                            // here. In compact mode only the overflow button shows.
-                            int secondaryVisibility = compact ? View.GONE : View.VISIBLE;
+                            // here: hidden in compact mode AND in selection mode; in
+                            // detailed normal mode they show.
+                            int secondaryVisibility = (compact || mSelectionMode)
+                                    ? View.GONE : View.VISIBLE;
                             editButton.setVisibility(secondaryVisibility);
                             deleteButton.setVisibility(secondaryVisibility);
                             archiveButton.setVisibility(secondaryVisibility);
+                            // The applied set snapshots the XML visibility, so any
+                            // code-set visibility must be re-asserted after every
+                            // applyTo — including the selection-mode override of the
+                            // overflow button. In normal mode the archived rule in
+                            // the item-state subscription owns it (corrected by the
+                            // re-publish this block triggers at its end).
+                            if (mSelectionMode) {
+                                moreActionButton.setVisibility(View.GONE);
+                            }
                             // Re-publish the current item so data-driven visibility
                             // (e.g. thumbnail hidden when there's no image, description
                             // hidden when empty, detailed-only fields in detailed mode)
@@ -460,16 +560,33 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
                             // are idempotent (View.setVisibility no-ops when unchanged),
                             // so re-publishing the same state (e.g. the compact-mode
                             // switch re-publishing after applyTo) is cheap and the views
-                            // self-heal after any reset. button_archive's own visibility
-                            // is NOT touched here: the compact block owns it.
+                            // self-heal after any reset.
                             boolean archived = itemState.isArchived();
                             // the icons live in :base (same package-R rule as
                             // the base color/transition references in this file)
                             archiveButton.setIconResource(archived
                                     ? m.co.rh.id.a_personal_stuff.base.R.drawable.ic_unarchive_black
                                     : m.co.rh.id.a_personal_stuff.base.R.drawable.ic_archive_black);
-                            moreActionButton.setVisibility(archived
+                            // Bulk-selection chrome, re-asserted on EVERY emission the
+                            // same way: ConstraintSet.applyTo resets views from the
+                            // XML-visibility snapshot, and setSelectionMode's /
+                            // setSelected's re-publish relies on this block applying
+                            // the mode in one shot. edit/delete/archive are GONE in
+                            // compact mode OR selection mode (the compact block owns
+                            // the transient write right after applyTo; this re-assert
+                            // is what makes a mode flip stick without a rebind).
+                            // Normal mode writes the compact rule only, leaving the
+                            // archived-only overflow rule above intact.
+                            moreActionButton.setVisibility((mSelectionMode || archived)
                                     ? View.GONE : View.VISIBLE);
+                            int secondaryVisibility = (mSelectionMode || isCompact())
+                                    ? View.GONE : View.VISIBLE;
+                            editButton.setVisibility(secondaryVisibility);
+                            deleteButton.setVisibility(secondaryVisibility);
+                            archiveButton.setVisibility(secondaryVisibility);
+                            checkboxSelect.setVisibility(mSelectionMode
+                                    ? View.VISIBLE : View.GONE);
+                            checkboxSelect.setChecked(mSelected);
                         }));
         mRxDisposer.add("createView_onItemStateChanged_updateUsageCount",
                 mItemState.getSubject().observeOn(Schedulers.from(mExecutorService))
@@ -649,6 +766,13 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
     @Override
     public void onClick(View view) {
         int id = view.getId();
+        if (mSelectionMode && id != R.id.card_root && id != R.id.button_edit) {
+            // selection mode: the whole card is the selection toggle (routed
+            // through the card_root branch below); the thumbnail and the
+            // count badges stay technically clickable, so their push paths
+            // are no-oped here (the action buttons are hidden anyway)
+            return;
+        }
         if (id == R.id.card_root || id == R.id.button_edit) {
             if (mOnItemEditClicked != null) {
                 mOnItemEditClicked.itemItemSv_onItemEditClicked(mItemState.getValue());
@@ -705,6 +829,11 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
     }
 
     private void showMoreActionList(View anchor) {
+        if (mSelectionMode) {
+            // selection mode hides the overflow button; this guard keeps a
+            // stale click event from opening the popup anyway
+            return;
+        }
         Context context = anchor.getContext();
         // "Open in Open Food Facts" only makes sense when the item has a
         // barcode, so that row is added conditionally (see below).
@@ -829,6 +958,11 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
     private static final Object DIVIDER = new Object();
 
     private void handleMoreAction(int id, Context context) {
+        if (mSelectionMode) {
+            // same guard as showMoreActionList: selection mode no-ops the
+            // overflow actions
+            return;
+        }
         if (id == R.id.menu_item_stock_movements) {
             Long itemId = mItemState.getValue().getItemId();
             mNavigator.push(Routes.ITEM_STOCK_MOVEMENTS_PAGE,
@@ -930,6 +1064,53 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         return mItemState.getValue();
     }
 
+    /**
+     * Enters/exits bulk-selection mode on this card. Entering shows the
+     * checkbox, re-anchors the content rows right of it (via the
+     * detailed-selection ConstraintSet, applied by the compact subscriber —
+     * re-emitting the compact subject here applies the matching set) and
+     * hides every action button (also dismissing an open overflow popup);
+     * exiting restores the normal owners. The applied ConstraintSet
+     * snapshots the XML visibility, so the overrides are re-asserted after
+     * every ConstraintSet applyTo (see createView).
+     */
+    public void setSelectionMode(boolean selectionMode) {
+        if (mSelectionMode == selectionMode) {
+            return;
+        }
+        mSelectionMode = selectionMode;
+        mSelected = false;
+        if (selectionMode) {
+            // an open overflow popup would float over the selection UI
+            dismissMoreActionPopup();
+        }
+        // re-emit the CURRENT compact value so the compact subscriber picks
+        // the constraint set matching the new mode (BehaviorSubject delivers
+        // every emission — re-apply is idempotent, and rows flipped while
+        // detached need it to re-solve their constraints)
+        mCompact.onNext(isCompact());
+        ItemState current = mItemState.getValue();
+        if (current != null) {
+            mItemState.onNext(current);
+        }
+    }
+
+    /**
+     * Binds this card's checked state (rendered by the selection checkbox).
+     * Re-publishes the bound item so the checkbox re-renders — the same
+     * cheap re-publish trick {@link #setLocationPaths(Map)} uses.
+     */
+    public void setSelected(boolean selected) {
+        if (mSelected == selected) {
+            return;
+        }
+        mSelected = selected;
+        ItemState current = mItemState.getValue();
+        if (current != null) {
+            mItemState.onNext(current);
+        }
+    }
+
     public void setOnItemEditClicked(OnItemEditClicked onItemEditClicked) {
         mOnItemEditClicked = onItemEditClicked;
     }
@@ -946,6 +1127,10 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
         mOnItemArchiveClicked = onItemArchiveClicked;
     }
 
+    public void setOnItemLongClicked(OnItemLongClicked onItemLongClicked) {
+        mOnItemLongClicked = onItemLongClicked;
+    }
+
     public interface OnItemEditClicked {
         void itemItemSv_onItemEditClicked(ItemState itemState);
     }
@@ -960,6 +1145,15 @@ public class ItemItemSV extends StatefulView<Activity> implements RequireCompone
 
     public interface OnItemArchiveClicked {
         void itemItemSv_onItemArchiveClicked(ItemState itemState);
+    }
+
+    /**
+     * Long-press on the card (the whole card is the touch target). Fired
+     * unconditionally; the receiver decides whether it means anything
+     * (ItemListSV toggles the row only while selection mode is active).
+     */
+    public interface OnItemLongClicked {
+        void itemItemSv_onItemLongClicked(ItemState itemState);
     }
 
     /**

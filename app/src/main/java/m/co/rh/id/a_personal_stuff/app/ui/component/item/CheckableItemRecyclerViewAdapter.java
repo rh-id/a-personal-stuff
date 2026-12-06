@@ -145,8 +145,8 @@ public class CheckableItemRecyclerViewAdapter extends ItemAdapter implements Che
         int size = items.size();
         int removedIdx = -1;
         for (int i = 0; i < size; i++) {
-            if (item.getItemCreatedDateTime().equals(
-                    items.get(i).getItemCreatedDateTime())) {
+            if (item.getItemId().equals(
+                    items.get(i).getItemId())) {
                 removedIdx = i;
                 break;
             }

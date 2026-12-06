@@ -8,8 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import m.co.rh.id.a_personal_stuff.app.provider.command.PagedItemCmd;
 import m.co.rh.id.a_personal_stuff.base.model.ItemState;
@@ -26,11 +29,25 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
     private ItemItemSV.OnItemDeleteClicked mOnItemDeleteClicked;
     private ItemItemSV.OnItemDuplicateClicked mOnItemDuplicateClicked;
     private ItemItemSV.OnItemArchiveClicked mOnItemArchiveClicked;
+    private ItemItemSV.OnItemLongClicked mOnItemLongClicked;
     private final INavigator mNavigator;
     private final StatefulView mParentStatefulView;
     private final List<StatefulView> mCreatedSvList;
     // Whether newly created rows should start in compact mode.
     private boolean mCompact;
+    /**
+     * Whether newly created rows should start in bulk-selection mode (the
+     * live walk over the created rows is {@link #setRowSelectionMode}).
+     */
+    private boolean mRowSelectionMode;
+    /**
+     * The hosting ItemListSV's LIVE checked-id set (same identity contract
+     * as CheckableItemRecyclerViewAdapter's mSelectedIds: ItemListSV mutates
+     * the set in place, so this reference always reads the current
+     * selection). Read at bind time so rows created while a bulk selection
+     * is live (paged-in rows) show the right checkmark.
+     */
+    private final Set<Long> mCheckedItemIds;
     /**
      * The hosting ItemListSV's id→breadcrumb map for the rows' location
      * badges. Rows read it at bind time; a setter keeps the already-created
@@ -72,11 +89,24 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
                                    ItemItemSV.OnItemArchiveClicked onItemArchiveClicked,
                                    INavigator navigator, StatefulView parentStatefulView
     ) {
+        this(pagedItemCmd, onItemEditClicked, onItemDeleteClicked, onItemDuplicateClicked,
+                onItemArchiveClicked, new LinkedHashSet<>(), navigator, parentStatefulView);
+    }
+
+    public ItemRecyclerViewAdapter(PagedItemCmd pagedItemCmd,
+                                   ItemItemSV.OnItemEditClicked onItemEditClicked,
+                                   ItemItemSV.OnItemDeleteClicked onItemDeleteClicked,
+                                   ItemItemSV.OnItemDuplicateClicked onItemDuplicateClicked,
+                                   ItemItemSV.OnItemArchiveClicked onItemArchiveClicked,
+                                   Set<Long> checkedItemIds,
+                                   INavigator navigator, StatefulView parentStatefulView
+    ) {
         mPagedItemCmd = pagedItemCmd;
         mOnItemEditClicked = onItemEditClicked;
         mOnItemDeleteClicked = onItemDeleteClicked;
         mOnItemDuplicateClicked = onItemDuplicateClicked;
         mOnItemArchiveClicked = onItemArchiveClicked;
+        mCheckedItemIds = checkedItemIds;
         mNavigator = navigator;
         mParentStatefulView = parentStatefulView;
         mCreatedSvList = new ArrayList<>();
@@ -103,6 +133,41 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
         return mCompact;
     }
 
+    public void setOnItemLongClicked(ItemItemSV.OnItemLongClicked onItemLongClicked) {
+        mOnItemLongClicked = onItemLongClicked;
+    }
+
+    /**
+     * Switches every created row into/out of bulk-selection mode (checkbox
+     * shown, action buttons hidden); NEW rows read
+     * {@link #mRowSelectionMode} at bind time. The checked-id set stays
+     * owned by the hosting ItemListSV - the rows only render it.
+     */
+    public void setRowSelectionMode(boolean rowSelectionMode) {
+        mRowSelectionMode = rowSelectionMode;
+        for (StatefulView sv : mCreatedSvList) {
+            if (sv instanceof ItemItemSV) {
+                ((ItemItemSV) sv).setSelectionMode(rowSelectionMode);
+            }
+        }
+    }
+
+    /**
+     * Pushes the current checked-id set into every created row's selected
+     * state (the select-all path: the whole set can change without any row
+     * mode change).
+     */
+    public void setRowsSelected(Set<Long> checkedItemIds) {
+        for (StatefulView sv : mCreatedSvList) {
+            if (sv instanceof ItemItemSV) {
+                ItemItemSV itemItemSV = (ItemItemSV) sv;
+                ItemState itemState = itemItemSV.getItemState();
+                itemItemSV.setSelected(itemState != null
+                        && checkedItemIds.contains(itemState.getItemId()));
+            }
+        }
+    }
+
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -119,6 +184,9 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
             itemSV.setOnItemDeleteClicked(mOnItemDeleteClicked);
             itemSV.setOnItemDuplicateClicked(mOnItemDuplicateClicked);
             itemSV.setOnItemArchiveClicked(mOnItemArchiveClicked);
+            itemSV.setOnItemLongClicked(mOnItemLongClicked);
+            // rows created while a bulk selection is live start selected-mode
+            itemSV.setSelectionMode(mRowSelectionMode);
             mNavigator.injectRequired(mParentStatefulView, itemSV);
             View view = itemSV.buildView(activity, parent);
             mCreatedSvList.add(itemSV);
@@ -133,6 +201,10 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
             ItemState item = itemArrayList.get(position);
             ItemViewHolder itemViewHolder = (ItemViewHolder) holder;
             itemViewHolder.setItem(item);
+            // selection chrome for rows created while a bulk selection is
+            // live (e.g. rows paged in mid-selection)
+            itemViewHolder.setSelectedState(mRowSelectionMode
+                    && mCheckedItemIds.contains(item.getItemId()));
         }
     }
 
@@ -196,6 +268,41 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
     }
 
     @Override
+    public void notifyItemsUpdated(List<ItemState> items) {
+        // find/replace per state first (missing rows are skipped), then ONE
+        // rebind covers them all - see the base method's contract
+        for (ItemState item : items) {
+            int existingIdx = findItem(item);
+            if (existingIdx != -1) {
+                ArrayList<ItemState> itemStates = mPagedItemCmd.getAllItems();
+                itemStates.remove(existingIdx);
+                itemStates.add(existingIdx, item);
+            }
+        }
+        notifyItemRangeChanged(0, getItemCount());
+    }
+
+    @Override
+    public void notifyItemsDeleted(List<ItemState> items) {
+        // positions are collected BEFORE any removal, then removed in
+        // DESCENDING order so an earlier removal never shifts an index
+        // still to be removed (ascending removals would delete wrong rows)
+        ArrayList<Integer> positions = new ArrayList<>();
+        for (ItemState item : items) {
+            int removedIdx = findItem(item);
+            if (removedIdx != -1) {
+                positions.add(removedIdx);
+            }
+        }
+        Collections.sort(positions, Collections.reverseOrder());
+        ArrayList<ItemState> itemStates = mPagedItemCmd.getAllItems();
+        for (Integer position : positions) {
+            itemStates.remove(position.intValue());
+            notifyItemRemoved(position);
+        }
+    }
+
+    @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void dispose(Activity activity) {
         if (!mCreatedSvList.isEmpty()) {
@@ -212,8 +319,8 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
         int size = items.size();
         int removedIdx = -1;
         for (int i = 0; i < size; i++) {
-            if (item.getItemCreatedDateTime().equals(
-                    items.get(i).getItemCreatedDateTime())) {
+            if (item.getItemId().equals(
+                    items.get(i).getItemId())) {
                 removedIdx = i;
                 break;
             }
@@ -236,6 +343,10 @@ public class ItemRecyclerViewAdapter extends ItemAdapter {
 
         public void setItem(ItemState itemState) {
             mItemSV.setItemState(itemState);
+        }
+
+        public void setSelectedState(boolean selected) {
+            mItemSV.setSelected(selected);
         }
 
         public ItemState getItem() {

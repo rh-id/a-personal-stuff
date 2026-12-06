@@ -842,6 +842,260 @@ public class PagedItemCmdTest {
         return itemState;
     }
 
+    // getAllMatchingItemIds tests (bulk-action select-all: the FULL
+    // matching id set for the CURRENT query state with NO page limit)
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchIsLimitFree() {
+        // 150 matching items exceed the initial 100-item page: the visible
+        // search page truncates, the id resolution must not
+        for (int i = 0; i < 150; i++) {
+            insertItem("Bulk " + i, null);
+        }
+        ItemState unrelated = insertItem("Unrelated", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("bulk");
+        assertEquals(100, pagedItemCmd.getAllItems().size());
+
+        List<Long> matchingIds = pagedItemCmd.getAllMatchingItemIds().blockingGet();
+        assertEquals(150, matchingIds.size());
+        // deduplicated, no loss: the list and its set carry the same 150 ids
+        assertEquals(150, new HashSet<>(matchingIds).size());
+        Set<Long> idSet = new HashSet<>(matchingIds);
+        for (ItemState itemState : pagedItemCmd.getAllItems()) {
+            assertTrue(idSet.contains(itemState.getItemId()));
+        }
+        assertFalse(idSet.contains(unrelated.getItemId()));
+    }
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchMatchesTheSearchUnion() {
+        // the search branch must resolve the same union search() shows -
+        // tag leg, text leg and location-name leg (all "beans"-ish) minus
+        // the non-match
+        ItemLocation beanshelf = insertLocation("Beanshelf", null);
+        ItemState both = insertItem("Beans", "beans");
+        ItemState tagOnly = insertItem("Sardines", "beans");
+        insertItemWithTags("Rice-only", new ArrayList<>(Collections.singletonList("rice")),
+                beanshelf);
+        ItemState nonMatch = insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("beans");
+
+        Set<Long> matchingIds = new HashSet<>(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(3, matchingIds.size());
+        assertTrue(matchingIds.contains(both.getItemId()));
+        assertTrue(matchingIds.contains(tagOnly.getItemId()));
+        // the location-name leg matches the item filed under "Beanshelf"
+        // (the location NAME contains the query)
+        assertTrue(matchingIds.contains(
+                findStateByName(pagedItemCmd, "Rice-only").getItemId()));
+        assertFalse(matchingIds.contains(nonMatch.getItemId()));
+    }
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchRetainsDeepLinkFilter() {
+        // the deep-link frozen id set ∩ search must behave exactly as
+        // search() does: a tag match OUTSIDE the filter set is dropped
+        ItemState beans = insertItem("Beans", null);
+        insertItem("Sardines", "beans");
+        ItemState filler = insertItem("Rice", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(new ArrayList<>(Arrays.asList(
+                beans.getItemId(), filler.getItemId())));
+        pagedItemCmd.search("beans");
+
+        List<Long> matchingIds = pagedItemCmd.getAllMatchingItemIds().blockingGet();
+        assertEquals(1, matchingIds.size());
+        assertEquals(beans.getItemId(), matchingIds.get(0));
+    }
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchRetainsTagFilter() {
+        // "Ricebeans" matches the text query by name but carries no
+        // selected tag: the search-branch resolution must drop it
+        insertItem("Beans", "beans");
+        insertItem("Ricebeans", "rice");
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+        pagedItemCmd.search("beans");
+
+        Set<String> names = idSetToNames(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(new HashSet<>(Collections.singletonList("Beans")), names);
+    }
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchDropsArchivedMatchesInActiveMode() {
+        // the search unions are archive-unfiltered: the archived "Beans"
+        // row enters via its tag, the post-filter must drop it from the
+        // ACTIVE id set (mirror of search()'s post-filter)
+        insertItem("Beans", "beans");
+        ItemState archived = insertItem("Archived Beans", "beans");
+        archiveItem(archived);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("beans");
+        // the visible page keeps the ACTIVE match only
+        assertEquals(1, pagedItemCmd.getAllItems().size());
+        assertEquals("Beans", pagedItemCmd.getAllItems().get(0).getItemName());
+
+        Set<Long> matchingIds = new HashSet<>(
+                pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(Collections.singleton(beansActiveId()), matchingIds);
+    }
+
+    private Long beansActiveId() {
+        for (Item item : mItemDao.findAllItems()) {
+            if ("Beans".equals(item.name)) {
+                return item.id;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void getAllMatchingItemIdsSearchBranchWithNoMatchReturnsEmptyList() {
+        // an empty search union must short-circuit BEFORE any Room IN ()
+        // (which throws on an empty collection)
+        insertItem("Milk", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.search("zzznothing");
+
+        assertTrue(pagedItemCmd.getAllMatchingItemIds().blockingGet().isEmpty());
+    }
+
+    @Test
+    public void getAllMatchingItemIdsWithoutSearchResolvesTagFilterUnion() {
+        // NO search text + tag filter active: the loadItems() branch's
+        // tag path, limit-free
+        insertItem("Milk", "beans");
+        insertItem("Sardines", "beans");
+        insertItem("Pasta", "rice");
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Arrays.asList("beans", "rice"));
+
+        Set<String> names = idSetToNames(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(new HashSet<>(Arrays.asList("Milk", "Sardines", "Pasta")), names);
+    }
+
+    @Test
+    public void getAllMatchingItemIdsWithoutSearchResolvesLocationFilterUnion() {
+        ItemLocation kitchen = insertLocation("Kitchen", null);
+        ItemLocation garage = insertLocation("Garage", null);
+        insertItem("Milk", null, kitchen);
+        insertItem("Drill", null, garage);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterLocationIds(Collections.singletonList(kitchen.id));
+
+        Set<String> names = idSetToNames(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(new HashSet<>(Collections.singletonList("Milk")), names);
+    }
+
+    @Test
+    public void getAllMatchingItemIdsWithoutSearchHonorsDeepLinkFrozenIds() {
+        ItemState milk = insertItem("Milk", null);
+        ItemState bread = insertItem("Bread", null);
+        insertItem("Eggs", null);
+        insertItem("Cheese", null);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setItemFilter(new ArrayList<>(Arrays.asList(
+                milk.getItemId(), bread.getItemId())));
+
+        Set<Long> matchingIds = new HashSet<>(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(new HashSet<>(Arrays.asList(milk.getItemId(), bread.getItemId())),
+                matchingIds);
+    }
+
+    @Test
+    public void getAllMatchingItemIdsRespectsArchiveMode() {
+        insertItem("Active A", null);
+        insertItem("Active B", null);
+        ItemState archived = insertItem("Archived C", null);
+        archiveItem(archived);
+
+        PagedItemCmd activeCmd = new PagedItemCmd(mProvider);
+        Set<Long> activeIds = new HashSet<>(activeCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(2, activeIds.size());
+        assertFalse(activeIds.contains(archived.getItemId()));
+
+        PagedItemCmd archivedCmd = new PagedItemCmd(mProvider);
+        archivedCmd.setArchivedOnly(true);
+        assertEquals(Collections.singletonList(archived.getItemId()),
+                archivedCmd.getAllMatchingItemIds().blockingGet());
+
+        // archived mode + filters mirrors loadItems(): the archived branch
+        // short-circuits BEFORE the filter scopes, so the full archived id
+        // list is resolved even with a tag filter set
+        archivedCmd.setFilterTags(Collections.singletonList("beans"));
+        assertEquals(Collections.singletonList(archived.getItemId()),
+                archivedCmd.getAllMatchingItemIds().blockingGet());
+    }
+
+    @Test
+    public void getAllMatchingItemIdsTagFilterBranchDropsArchivedMatchesInActiveMode() {
+        // findItemIdsByTags has no archive filter: the archived row enters
+        // the tag union, the post-filter must drop it from the ACTIVE id
+        // set (mirror of loadItems()'s post-filter)
+        insertItem("Beans", "beans");
+        ItemState archived = insertItem("Archived Beans", "beans");
+        archiveItem(archived);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        pagedItemCmd.setFilterTags(Collections.singletonList("beans"));
+
+        Set<Long> matchingIds = new HashSet<>(pagedItemCmd.getAllMatchingItemIds().blockingGet());
+        assertEquals(1, matchingIds.size());
+        assertFalse(matchingIds.contains(archived.getItemId()));
+        assertEquals(Collections.singleton(beansActiveId()), matchingIds);
+    }
+
+    @Test
+    public void getAllMatchingItemIdsPlainBranchIsLimitFree() {
+        // no search, no filters: the plain path's LIMIT query is replaced
+        // by the unbounded archive-aware id list, so >100 active items are
+        // all resolved
+        for (int i = 0; i < 130; i++) {
+            insertItem("Bulk " + i, null);
+        }
+        ItemState archived = insertItem("Bulk archived", null);
+        archiveItem(archived);
+
+        PagedItemCmd pagedItemCmd = new PagedItemCmd(mProvider);
+        List<Long> matchingIds = pagedItemCmd.getAllMatchingItemIds().blockingGet();
+
+        assertEquals(130, matchingIds.size());
+        // deduplicated, stable: a set of exactly 130 distinct ids
+        assertEquals(130, new HashSet<>(matchingIds).size());
+        assertFalse(new HashSet<>(matchingIds).contains(archived.getItemId()));
+    }
+
+    private Set<String> idSetToNames(List<Long> itemIds) {
+        Set<String> names = new HashSet<>();
+        for (ItemState itemState : mItemDao.findItemStatesByIds(itemIds, null)) {
+            names.add(itemState.getItemName());
+        }
+        return names;
+    }
+
+    private ItemState findStateByName(PagedItemCmd pagedItemCmd, String name) {
+        for (ItemState itemState : pagedItemCmd.getAllItems()) {
+            if (name.equals(itemState.getItemName())) {
+                return itemState;
+            }
+        }
+        return null;
+    }
+
     private class TestProviderModule implements ProviderModule {
         @Override
         public void provides(ProviderRegistry providerRegistry, Provider provider) {

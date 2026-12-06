@@ -22,6 +22,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -48,6 +50,8 @@ import m.co.rh.id.aprovider.ProviderRegistry;
 public class ItemLendingEventHandlerTest {
 
     private static final String DELETED_TASK_ID = "handler-test-deleted-task";
+    private static final String BATCH_TASK_ID_1 = "handler-test-batch-task-1";
+    private static final String BATCH_TASK_ID_2 = "handler-test-batch-task-2";
 
     private Context mContext;
     private ItemLendingDatabase mDb;
@@ -152,12 +156,88 @@ public class ItemLendingEventHandlerTest {
         assertEquals(1, mDb.itemLendingDao().findItemLendingByItemId(survivingItemId).size());
         assertNotNull(mDb.itemLendingDao().findItemLendingImageByFileName("surviving_lending.jpg"));
         // the unique work of the deleted lending is cancelled by the handler
-        assertTrue(AndroidTestUtils.await(this::isDeletedTaskCancelled));
+        assertTrue(AndroidTestUtils.await(() -> isTaskCancelled(DELETED_TASK_ID)));
     }
 
-    private boolean isDeletedTaskCancelled() {
+    @Test
+    public void deletedItemsEventDeletesLendingRowsImagesAndCancelsWorkForWholeBatch()
+            throws Exception {
+        long firstItemId = 1L;
+        long secondItemId = 3L;
+        Date now = new Date();
+
+        ItemLending firstLending = new ItemLending();
+        firstLending.itemId = firstItemId;
+        firstLending.taskId = BATCH_TASK_ID_1;
+        firstLending.borrowerName = "first batch borrower";
+        firstLending.lendDateTime = now;
+        firstLending.dueDateTime = new Date(now.getTime() + 3600000);
+        long firstLendingId = mDb.itemLendingDao().insert(firstLending);
+
+        ItemLendingImage firstImage = new ItemLendingImage();
+        firstImage.itemLendingId = firstLendingId;
+        firstImage.fileName = "batch_first_lending.jpg";
+        firstImage.createdDateTime = now;
+        mDb.itemLendingDao().insert(firstImage);
+
+        ItemLending secondLending = new ItemLending();
+        secondLending.itemId = secondItemId;
+        secondLending.taskId = BATCH_TASK_ID_2;
+        secondLending.borrowerName = "second batch borrower";
+        secondLending.lendDateTime = now;
+        secondLending.dueDateTime = new Date(now.getTime() + 3600000);
+        long secondLendingId = mDb.itemLendingDao().insert(secondLending);
+
+        ItemLendingImage secondImage = new ItemLendingImage();
+        secondImage.itemLendingId = secondLendingId;
+        secondImage.fileName = "batch_second_lending.jpg";
+        secondImage.createdDateTime = now;
+        mDb.itemLendingDao().insert(secondImage);
+
+        // unique work per lending that the handler must cancel when the rows
+        // go away; the initial delay keeps them ENQUEUED so CANCELLED is
+        // deterministic
+        mWorkManager.enqueueUniqueWork(BATCH_TASK_ID_1, ExistingWorkPolicy.KEEP,
+                new OneTimeWorkRequest.Builder(ItemLendingReturnNotificationWorker.class)
+                        .setInitialDelay(1, TimeUnit.HOURS)
+                        .setInputData(new Data.Builder()
+                                .putLong(WorkManagerConstants.KEY_LONG_ITEM_LENDING_ID,
+                                        firstLendingId)
+                                .build())
+                        .build());
+        mWorkManager.enqueueUniqueWork(BATCH_TASK_ID_2, ExistingWorkPolicy.KEEP,
+                new OneTimeWorkRequest.Builder(ItemLendingReturnNotificationWorker.class)
+                        .setInitialDelay(1, TimeUnit.HOURS)
+                        .setInputData(new Data.Builder()
+                                .putLong(WorkManagerConstants.KEY_LONG_ITEM_LENDING_ID,
+                                        secondLendingId)
+                                .build())
+                        .build());
+
+        // one batch emission (once per bulk delete) whose ids include one
+        // with NO lending rows at all: the bulk wipe must tolerate it
+        List<ItemState> batch = new ArrayList<>(Arrays.asList(
+                deletedItemState(firstItemId),
+                deletedItemState(secondItemId),
+                deletedItemState(5L)));
+
+        mNotifier.itemsDeleted(batch);
+
+        // the handler processes the event on its executor thread, so poll
+        assertTrue(AndroidTestUtils.await(() ->
+                mDb.itemLendingDao().findAllItemLendings().isEmpty()));
+        // the second-level image rows must be gone with their parents
+        assertNull(mDb.itemLendingDao().findItemLendingImageByFileName("batch_first_lending.jpg"));
+        assertNull(mDb.itemLendingDao().findItemLendingImageByFileName("batch_second_lending.jpg"));
+        // the unique work of EVERY deleted lending is cancelled by the
+        // handler, one cancellation per row
+        assertTrue(AndroidTestUtils.await(() -> isTaskCancelled(BATCH_TASK_ID_1)));
+        assertTrue(AndroidTestUtils.await(() -> isTaskCancelled(BATCH_TASK_ID_2)));
+    }
+
+    private boolean isTaskCancelled(String taskId) {
         try {
-            List<WorkInfo> workInfos = mWorkManager.getWorkInfosForUniqueWork(DELETED_TASK_ID).get();
+            List<WorkInfo> workInfos = mWorkManager.getWorkInfosForUniqueWork(taskId).get();
             return !workInfos.isEmpty()
                     && workInfos.get(0).getState() == WorkInfo.State.CANCELLED;
         } catch (Exception e) {

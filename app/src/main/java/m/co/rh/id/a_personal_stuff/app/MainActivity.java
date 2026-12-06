@@ -3,18 +3,24 @@ package m.co.rh.id.a_personal_stuff.app;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Window;
+import android.view.WindowManager;
 
 import androidx.activity.BackEventCompat;
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.color.DynamicColors;
 
@@ -45,6 +51,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        // Edge-to-edge on every supported API (mirrors the a-jarwis pattern):
+        // the window stops auto-fitting the system bars and insets are
+        // consumed at the content root below, so NO view deeper in the
+        // hierarchy — including appcompat's decor-level selection
+        // contextual action bar — ever receives raw insets that would pad
+        // and crush it (the api36 half-cut CAB root cause).
+        EdgeToEdge.enable(this);
         mProvider = Provider.createProvider(this, new RxProviderModule());
         mRxDisposer = mProvider.get(RxDisposer.class);
         mSettingsSharedPreferences = BaseApplication.of(this).getProvider()
@@ -159,6 +172,43 @@ public class MainActivity extends AppCompatActivity {
         mAppNotificationHandler.processNotification(getIntent());
         super.onCreate(savedInstanceState);
         applyStatusBarIconAppearance();
+        // EdgeToEdge.enable repaints the system bars with transparent
+        // scrims on every API; on pre-35 windows those colors still render,
+        // so restore the theme's opaque bars to keep them looking exactly
+        // like the pre-edge-to-edge builds. API 35+ enforces edge-to-edge
+        // and ignores both setters, so that path skips the restore.
+        if (Build.VERSION.SDK_INT < 35) {
+            // restores the themed status strip on 21-22: EdgeToEdgeApi21 sets
+            // FLAG_TRANSLUCENT_STATUS, which overrides statusBarColor there
+            // (23+ renders statusBarColor natively)
+            if (Build.VERSION.SDK_INT < 23) {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            }
+            TypedValue systemBarColor = new TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.statusBarColor,
+                    systemBarColor, true)
+                    && systemBarColor.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                    && systemBarColor.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                getWindow().setStatusBarColor(systemBarColor.data);
+            }
+            if (getTheme().resolveAttribute(android.R.attr.navigationBarColor,
+                    systemBarColor, true)
+                    && systemBarColor.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                    && systemBarColor.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                getWindow().setNavigationBarColor(systemBarColor.data);
+            }
+        }
+        // Single inset consumption point: pad the content root by the
+        // system-bar insets and CONSUME them, so no page view (nor the
+        // appcompat selection action bar) ever applies its own inset
+        // padding. Applies on every re-dispatch (rotation, fold).
+        ViewCompat.setOnApplyWindowInsetsListener(
+                findViewById(android.R.id.content), (contentView, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            contentView.setPadding(systemBars.left, systemBars.top,
+                    systemBars.right, systemBars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
     }
 
     @Override

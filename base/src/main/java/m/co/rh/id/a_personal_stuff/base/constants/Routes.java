@@ -11,6 +11,7 @@ public class Routes {
     public static final String ITEM_DETAIL_PAGE = "/items/detail";
     public static final String ITEM_SELECT_PAGE = "/items/select";
     public static final String ITEM_MULTI_SELECT_PAGE = "/items/multi-select";
+    public static final String ITEM_TAGS_MULTI_SELECT_PAGE = "/items/tags-multi-select";
     public static final String ITEM_FILTER_PAGE = "/items/filter";
     public static final String ITEM_LOCATION_PICKER_PAGE = "/items/location-picker";
     public static final String ITEM_USAGES_PAGE = "/item-usages";

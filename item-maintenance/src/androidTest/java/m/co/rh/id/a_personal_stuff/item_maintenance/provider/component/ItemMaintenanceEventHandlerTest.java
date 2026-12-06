@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -122,6 +123,40 @@ public class ItemMaintenanceEventHandlerTest {
         // other items' rows survive untouched
         assertEquals(1, findMaintenancesFor(survivingItemId).size());
         assertNotNull(mDb.itemMaintenanceDao().findItemMaintenanceImageByFileName("surviving_maintenance.jpg"));
+    }
+
+    @Test
+    public void deletedItemsEventDeletesAllBatchedMaintenanceRows() throws Exception {
+        Date now = new Date();
+
+        ItemMaintenance firstMaintenance = new ItemMaintenance();
+        firstMaintenance.itemId = 1L;
+        firstMaintenance.description = "first batch maintenance";
+        firstMaintenance.cost = new BigDecimal("19.99");
+        firstMaintenance.maintenanceDateTime = now;
+        firstMaintenance.createdDateTime = now;
+        mDb.itemMaintenanceDao().insert(firstMaintenance);
+
+        ItemMaintenance secondMaintenance = new ItemMaintenance();
+        secondMaintenance.itemId = 3L;
+        secondMaintenance.description = "second batch maintenance";
+        secondMaintenance.cost = new BigDecimal("14.99");
+        secondMaintenance.maintenanceDateTime = now;
+        secondMaintenance.createdDateTime = now;
+        mDb.itemMaintenanceDao().insert(secondMaintenance);
+
+        // one batch emission (once per bulk delete) whose ids include one
+        // with NO child rows at all: the bulk wipe must tolerate it
+        List<ItemState> batch = new ArrayList<>(Arrays.asList(
+                deletedItemState(1L),
+                deletedItemState(3L),
+                deletedItemState(5L)));
+
+        mNotifier.itemsDeleted(batch);
+
+        // the handler processes the event on its executor thread, so poll
+        assertTrue(AndroidTestUtils.await(() ->
+                mDb.itemMaintenanceDao().findAllItemMaintenances().isEmpty()));
     }
 
     // the DAO has no public per-item finder, so filter the public full-table

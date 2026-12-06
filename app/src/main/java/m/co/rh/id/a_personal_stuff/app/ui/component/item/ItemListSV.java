@@ -52,7 +52,7 @@ import m.co.rh.id.anavigator.component.RequireComponent;
 import m.co.rh.id.anavigator.extension.dialog.ui.NavExtDialogConfig;
 import m.co.rh.id.aprovider.Provider;
 
-public class ItemListSV extends StatefulView<Activity> implements RequireComponent<Provider>, ItemItemSV.OnItemEditClicked, ItemItemSV.OnItemDeleteClicked, ItemItemSV.OnItemDuplicateClicked, ItemItemSV.OnItemArchiveClicked, SwipeRefreshLayout.OnRefreshListener, View.OnClickListener {
+public class ItemListSV extends StatefulView<Activity> implements RequireComponent<Provider>, ItemItemSV.OnItemEditClicked, ItemItemSV.OnItemDeleteClicked, ItemItemSV.OnItemDuplicateClicked, ItemItemSV.OnItemArchiveClicked, ItemItemSV.OnItemLongClicked, SwipeRefreshLayout.OnRefreshListener, View.OnClickListener {
 
     private static final String TAG = ItemListSV.class.getName();
     private static final int ORDER_BY_EXPIRED_DATE_TIME = 1;
@@ -84,6 +84,12 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
     private transient ItemAdapter mItemRecyclerViewAdapter;
     private transient TextWatcher mSearchTextWatcher;
     private transient RecyclerView.OnScrollListener mItemsOnScrollListener;
+    /**
+     * The page-side selection counter (the contextual action bar's live
+     * count). Transient like every view callback — the page re-attaches it
+     * in createView and re-opens the bar from the restored mode flag.
+     */
+    private transient OnSelectionChanged mOnSelectionChanged;
 
     private boolean mSelectMode;
     private boolean mCheckMode;
@@ -93,6 +99,15 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
      */
     private final boolean mArchivedMode;
     private Set<Long> mCheckedItemIds;
+    /**
+     * Whether bulk-selection mode is ACTIVE on this list (the plain
+     * adapter's rows render a selection checkbox and card taps toggle
+     * instead of pushing the detail page). Non-transient like
+     * {@link #mCheckedItemIds}: the pair is the process-death restore
+     * contract — the hosting page re-opens its action bar from the flag
+     * and the restored checked ids.
+     */
+    private boolean mSelectionModeActive;
     private SerialBehaviorSubject<String> mSearchEditText;
     private SerialBehaviorSubject<String> mSearchString;
     private SerialBehaviorSubject<Long> mShowItemId;
@@ -153,7 +168,20 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
         } else if (mSelectMode) {
             mItemRecyclerViewAdapter = new SelectableItemRecyclerViewAdapter(mPagedItemCmd, mNavigator, this);
         } else {
-            ItemRecyclerViewAdapter adapter = new ItemRecyclerViewAdapter(mPagedItemCmd, this, this, this, this, mNavigator, this);
+            // the LIVE checked-id set is handed to the adapter (same identity
+            // contract as the check-mode adapter's mSelectedIds) so rows
+            // created mid-selection bind the right checkmark
+            ItemRecyclerViewAdapter adapter = new ItemRecyclerViewAdapter(mPagedItemCmd, this, this, this, this,
+                    mCheckedItemIds, mNavigator, this);
+            adapter.setOnItemLongClicked(this);
+            if (mSelectionModeActive) {
+                // process-death restore mid-selection: the flag serialized
+                // with this SV, the (fresh) adapter's mRowSelectionMode did
+                // not - and enterSelectionMode cannot re-push it (guarded by
+                // the already-true flag), so re-assert here or the rows
+                // never render selection chrome again
+                adapter.setRowSelectionMode(true);
+            }
             mItemRecyclerViewAdapter = adapter;
             SettingsSharedPreferences settings = mSvProvider.get(SettingsSharedPreferences.class);
             mRxDisposer.add("provideComponent_itemViewModeChanged",
@@ -291,7 +319,13 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                         .subscribe(mItemRecyclerViewAdapter::notifyItemUpdated));
         mRxDisposer.add("createView_onItemDeleted",
                 mItemChangeNotifier.getDeletedItemFlow().observeOn(AndroidSchedulers.mainThread())
-                        .subscribe(mItemRecyclerViewAdapter::notifyItemDeleted));
+                        .subscribe(itemState -> {
+                            mItemRecyclerViewAdapter.notifyItemDeleted(itemState);
+                            // same selection prune as the batch path: a
+                            // single delete during an active selection must
+                            // drop the id from the checked set too
+                            pruneSelection(Collections.singletonList(itemState));
+                        }));
         // Archive flips move a row ACROSS the archive boundary: the side the
         // row LEFT drops it in place (notifyItemDeleted), the side it entered
         // refreshes (so order/paging stay query-derived). NEVER routed through
@@ -310,6 +344,42 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                         .subscribe(itemState -> {
                             if (mArchivedMode) {
                                 mItemRecyclerViewAdapter.notifyItemDeleted(itemState);
+                            } else {
+                                mPagedItemCmd.refresh();
+                            }
+                        }));
+        // BATCH mirrors of the singular flows above: a bulk operation emits
+        // ONE payload carrying every affected state (rows not loaded are
+        // ignored naturally by the find-based adapters). The archive pair
+        // mirrors the singular boundary asymmetry: the side the rows LEFT
+        // drops them in place, the side they ENTERED refreshes (so
+        // order/paging stay query-derived). NEVER routed through the batch
+        // deleted flow - that flow wipes module child data.
+        mRxDisposer.add("createView_onItemsUpdated",
+                mItemChangeNotifier.getUpdatedItemsFlow().observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(mItemRecyclerViewAdapter::notifyItemsUpdated));
+        mRxDisposer.add("createView_onItemsDeleted",
+                mItemChangeNotifier.getDeletedItemsFlow().observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemStates -> {
+                            mItemRecyclerViewAdapter.notifyItemsDeleted(itemStates);
+                            pruneSelection(itemStates);
+                        }));
+        mRxDisposer.add("createView_onItemsArchived",
+                mItemChangeNotifier.getArchivedItemsFlow().observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemStates -> {
+                            if (mArchivedMode) {
+                                mPagedItemCmd.refresh();
+                            } else {
+                                mItemRecyclerViewAdapter.notifyItemsDeleted(itemStates);
+                                pruneSelection(itemStates);
+                            }
+                        }));
+        mRxDisposer.add("createView_onItemsUnarchived",
+                mItemChangeNotifier.getUnarchivedItemsFlow().observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(itemStates -> {
+                            if (mArchivedMode) {
+                                mItemRecyclerViewAdapter.notifyItemsDeleted(itemStates);
+                                pruneSelection(itemStates);
                             } else {
                                 mPagedItemCmd.refresh();
                             }
@@ -434,7 +504,74 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
 
     @Override
     public void itemItemSv_onItemEditClicked(ItemState itemState) {
+        if (mSelectionModeActive) {
+            // bulk selection: the card tap is the selection toggle, not a
+            // detail-page push
+            toggleChecked(itemState.getItemId());
+            return;
+        }
         mNavigator.push(Routes.ITEM_DETAIL_PAGE, ItemDetailPage.Args.forUpdate(itemState.clone()));
+    }
+
+    /**
+     * Long-press on a card — the ENTRY POINT into bulk selection: the
+     * first long-press enters selection mode with that row pre-checked
+     * (the page's count callback then opens the action bar); while
+     * selection is already active it toggles the row like a tap.
+     */
+    @Override
+    public void itemItemSv_onItemLongClicked(ItemState itemState) {
+        if (!mSelectionModeActive) {
+            enterSelectionMode(itemState.getItemId());
+            return;
+        }
+        toggleChecked(itemState.getItemId());
+    }
+
+    /**
+     * Toggles one id in the checked set, updates that row's checkmark and
+     * notifies the page (the action bar's count).
+     */
+    private void toggleChecked(long itemId) {
+        boolean checked = mCheckedItemIds.contains(itemId);
+        if (checked) {
+            mCheckedItemIds.remove(itemId);
+        } else {
+            mCheckedItemIds.add(itemId);
+        }
+        if (mItemRecyclerViewAdapter instanceof ItemRecyclerViewAdapter) {
+            ((ItemRecyclerViewAdapter) mItemRecyclerViewAdapter)
+                    .setRowsSelected(mCheckedItemIds);
+        }
+        notifySelectionChanged();
+    }
+
+    /**
+     * Drops selection ids that a batch event invalidated (rows deleted or
+     * archived/unarchived OUT of this side) and notifies the page — the
+     * payloads carry the complete affected states, so the intersection
+     * check needs no re-query. The page owns the action-bar exit: the
+     * count callback dropping to zero is the only bridge it needs.
+     */
+    private void pruneSelection(List<ItemState> removedStates) {
+        if (!mSelectionModeActive || removedStates == null || removedStates.isEmpty()) {
+            return;
+        }
+        boolean changed = false;
+        for (ItemState itemState : removedStates) {
+            if (mCheckedItemIds.remove(itemState.getItemId())) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            notifySelectionChanged();
+        }
+    }
+
+    private void notifySelectionChanged() {
+        if (mOnSelectionChanged != null) {
+            mOnSelectionChanged.onSelectionChanged(mCheckedItemIds.size());
+        }
     }
 
     @Override
@@ -673,6 +810,104 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
             }
         }
         return Collections.emptySet();
+    }
+
+    /**
+     * Whether bulk-selection mode is active (the hosting page re-opens its
+     * contextual action bar from this flag after process death).
+     */
+    public boolean isSelectionModeActive() {
+        return mSelectionModeActive;
+    }
+
+    /**
+     * Copy of the currently checked id set (the page snapshots it for its
+     * bulk actions; mutations stay inside this list).
+     */
+    public Set<Long> getCheckedIdsSnapshot() {
+        return new LinkedHashSet<>(mCheckedItemIds);
+    }
+
+    /**
+     * Enters bulk-selection mode with one pre-checked row. Ignored on the
+     * select/check-mode lists (they have their own selection models) and
+     * while selection is already active.
+     */
+    public void enterSelectionMode(long firstItemId) {
+        if (mSelectMode || mCheckMode || mSelectionModeActive) {
+            return;
+        }
+        mSelectionModeActive = true;
+        mCheckedItemIds.add(firstItemId);
+        if (mItemRecyclerViewAdapter instanceof ItemRecyclerViewAdapter) {
+            ItemRecyclerViewAdapter adapter =
+                    (ItemRecyclerViewAdapter) mItemRecyclerViewAdapter;
+            adapter.setRowSelectionMode(true);
+            // the pre-checked row's checkbox must render checked right away
+            adapter.setRowsSelected(mCheckedItemIds);
+        }
+        notifySelectionChanged();
+    }
+
+    /**
+     * Leaves bulk-selection mode: the checked set is cleared and every row
+     * is restored to normal mode. No-op when selection is not active (the
+     * action-bar teardown path may call this twice: once via
+     * onSelectionChanged(0) → finish, once directly).
+     */
+    public void exitSelectionMode() {
+        if (!mSelectionModeActive) {
+            return;
+        }
+        mSelectionModeActive = false;
+        mCheckedItemIds.clear();
+        if (mItemRecyclerViewAdapter instanceof ItemRecyclerViewAdapter) {
+            ((ItemRecyclerViewAdapter) mItemRecyclerViewAdapter).setRowSelectionMode(false);
+        }
+        notifySelectionChanged();
+    }
+
+    /**
+     * Replaces the whole checked set (the action bar's select-all: the
+     * full matching id set comes from the cmd). Rebinds every created
+     * row's checkmark and notifies the page.
+     */
+    public void selectAll(List<Long> itemIds) {
+        if (!mSelectionModeActive || itemIds == null) {
+            return;
+        }
+        mCheckedItemIds.clear();
+        mCheckedItemIds.addAll(itemIds);
+        if (mItemRecyclerViewAdapter instanceof ItemRecyclerViewAdapter) {
+            ((ItemRecyclerViewAdapter) mItemRecyclerViewAdapter)
+                    .setRowsSelected(mCheckedItemIds);
+        }
+        notifySelectionChanged();
+    }
+
+    public void setOnSelectionChanged(OnSelectionChanged onSelectionChanged) {
+        mOnSelectionChanged = onSelectionChanged;
+    }
+
+    /**
+     * The FULL id set matching the list's CURRENT query state (search +
+     * filters + deep-link pin + archive side), no page limit — the bulk
+     * select-all's source of truth. Passthrough to this list's own
+     * PagedItemCmd: the page must never query a second, differently-scoped
+     * instance. Errors instead of emitting empty on a DAO failure —
+     * callers must handle the throwable branch explicitly.
+     */
+    public Single<List<Long>> getAllMatchingItemIds() {
+        return mPagedItemCmd.getAllMatchingItemIds();
+    }
+
+    /**
+     * Selection-count updates for the hosting page's contextual action
+     * bar (live count in the title; zero = an external batch event emptied
+     * the selection and the page closes the bar).
+     */
+    public interface OnSelectionChanged {
+        void onSelectionChanged(int count);
     }
 
     private void updateScanResult(NavRoute navRoute, View currentView) {

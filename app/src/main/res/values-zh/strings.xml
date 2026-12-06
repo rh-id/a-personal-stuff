@@ -243,4 +243,18 @@
     <string name="open_in_open_products_facts">在 Open Products Facts 中打开</string>
     <string name="open_in_open_pet_facts">在 Open Pet Food Facts 中打开</string>
     <string name="open_product_online">在线查看产品</string>
+
+
+    <!-- 物品列表批量编辑：多选上下文操作栏 + 标签多选选择器 -->
+    <string name="action_add_tags">添加标签</string>
+    <string name="action_remove_tags">移除标签</string>
+    <string name="action_set_location">设置位置</string>
+    <string name="title_select_tags">选择标签</string>
+    <string name="action_add_new_tag">添加新标签</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="other">确定要删除 %1$d 个条目吗？其所有记录信息也将一并删除。</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="other">已选择 %1$d 项</item>
+    </plurals>
 </resources>

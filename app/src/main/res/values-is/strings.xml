@@ -243,4 +243,21 @@
     <string name="open_in_open_products_facts">Opna í Open Products Facts</string>
     <string name="open_in_open_pet_facts">Opna í Open Pet Food Facts</string>
     <string name="open_product_online">Skoða vöru á netinu</string>
+
+
+    <!-- Breytingar á mörgum hlutum í hlutalistanum: valdýrbar
+         aðgerðastika + fjölval merkinga -->
+    <string name="action_add_tags">Bæta við merkjum</string>
+    <string name="action_remove_tags">Fjarlægja merki</string>
+    <string name="action_set_location">Staðsetja</string>
+    <string name="title_select_tags">Velja merki</string>
+    <string name="action_add_new_tag">Bæta við nýju merki</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Ertu viss um að þú viljir eyða %1$d hlut? Öllu sem skráð er um hann verður eytt líka.</item>
+        <item quantity="other">Ertu viss um að þú viljir eyða %1$d hlutum? Öllu sem skráð er um þá verður eytt líka.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d valinn</item>
+        <item quantity="other">%1$d valin</item>
+    </plurals>
 </resources>

@@ -604,5 +604,28 @@ public class ArchiveItemCmdTest {
         public List<Item> findItemsWithMinAmount() {
             throw new UnsupportedOperationException(NOT_USED_MESSAGE);
         }
+
+        @Override
+        protected int setArchivedByIdsChunk(List<Long> itemIds, boolean archived,
+                                            Date updatedDateTime) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected int setLocationIdByIdsChunk(List<Long> itemIds, Long locationId,
+                                              Date updatedDateTime) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected void addTagToItemIdsChunk(String tag, List<Long> itemIds,
+                                            Date createdDateTime) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
+
+        @Override
+        protected int removeTagFromItemIdsChunk(String tag, List<Long> itemIds) {
+            throw new UnsupportedOperationException(NOT_USED_MESSAGE);
+        }
     }
 }

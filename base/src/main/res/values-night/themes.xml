@@ -11,6 +11,11 @@
         <item name="colorOnSecondary">@color/black</item>
         <!-- Status bar color. -->
         <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <!-- Selection contextual action bar FLOATS over the content instead
+             of pushing it down (see the light variant for the full
+             rationale); the NoActionBar variants inherit this item through
+             their implicit parent in every configuration. -->
+        <item name="windowActionModeOverlay">true</item>
         <!-- Customize your theme here. -->
         <item name="android:textColor">@color/white</item>
     </style>

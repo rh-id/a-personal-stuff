@@ -17,6 +17,25 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
+        <!-- Bulk-selection checkbox (hidden outside selection mode; the
+             whole card stays the touch target, hence non-clickable and
+             non-focusable — same contract as checkable_item_item.xml).
+             Overlays the thumbnail's top-left corner in detailed mode; the
+             compact ConstraintSet (item_item_compact_constraints.xml)
+             re-anchors it to the row start. -->
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkbox_select"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="8dp"
+            android:clickable="false"
+            android:focusable="false"
+            android:minWidth="0dp"
+            android:visibility="gone"
+            app:buttonTint="@color/daynight_black_white"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <ImageView
             android:scaleType="centerCrop"
             android:id="@+id/imageView_thumbnail"

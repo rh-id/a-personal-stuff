@@ -243,4 +243,21 @@
     <string name="open_in_open_products_facts">Ouvrir dans Open Products Facts</string>
     <string name="open_in_open_pet_facts">Ouvrir dans Open Pet Food Facts</string>
     <string name="open_product_online">Voir le produit en ligne</string>
+
+
+    <!-- Modification groupée de la liste d éléments : barre d action
+         contextuelle de sélection + sélecteur d étiquettes multiples -->
+    <string name="action_add_tags">Ajouter des étiquettes</string>
+    <string name="action_remove_tags">Supprimer des étiquettes</string>
+    <string name="action_set_location">Définir l\'emplacement</string>
+    <string name="title_select_tags">Sélectionner des étiquettes</string>
+    <string name="action_add_new_tag">Ajouter une nouvelle étiquette</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Voulez-vous vraiment supprimer %1$d élément ? Tout ce qui a été enregistré à son sujet sera également supprimé.</item>
+        <item quantity="other">Voulez-vous vraiment supprimer %1$d éléments ? Tout ce qui a été enregistré à leur sujet sera également supprimé.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
 </resources>

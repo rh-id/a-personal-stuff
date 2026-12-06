@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.math.BigDecimal;
 
 import m.co.rh.id.a_personal_stuff.base.dao.ItemDao.QueryOrderBy;
@@ -682,6 +683,201 @@ public class ItemDaoTest {
         assertTrue(mItemDao.findActiveItemIdsByLocationIds(
                 new ArrayList<>(Collections.singletonList(987654321L))).isEmpty());
         assertTrue(mItemDao.findActiveItemIdsByLocationIds(new ArrayList<>()).isEmpty());
+    }
+
+    // bulk-edit (select-all) write family tests (setArchivedByIds /
+    // setLocationIdByIds / addTagToItemIds / removeTagFromItemIds /
+    // findAllItemIds)
+
+    /**
+     * Pins the bulk archive toggle: the returned count is the exact number
+     * of updated rows, the flags are persisted BOTH ways, and the
+     * updated_date_time bump travels in the same UPDATE as the flag (the
+     * default dataset's distinct dates make "after" deterministic - "now"
+     * is always strictly after the seeded BASE_MILLIS-based values).
+     */
+    @Test
+    public void setArchivedByIdsTogglesFlagsAndBumpsUpdatedDateTime() {
+        Item first = mInsertedItems.get(0);
+        Item second = mInsertedItems.get(1);
+        Date firstUpdatedBefore = first.updatedDateTime;
+        List<Long> ids = new ArrayList<>(Arrays.asList(first.id, second.id));
+
+        int archived = mItemDao.setArchivedByIds(ids, true, new Date());
+        assertEquals(2, archived);
+        assertTrue(mItemDao.findItemById(first.id).archived);
+        assertTrue(mItemDao.findItemById(second.id).archived);
+        assertTrue(mItemDao.findItemById(first.id).updatedDateTime.after(firstUpdatedBefore));
+
+        // the toggle works both ways
+        int unarchived = mItemDao.setArchivedByIds(ids, false, new Date());
+        assertEquals(2, unarchived);
+        assertFalse(mItemDao.findItemById(first.id).archived);
+        assertFalse(mItemDao.findItemById(second.id).archived);
+    }
+
+    /**
+     * Every bulk-edit wrapper must short-circuit a null/empty id list to
+     * "nothing happened" WITHOUT reaching the IN (...) (Room binds one ?
+     * per element, so an empty collection is invalid SQL and would throw)
+     * - and nothing may be written on those calls.
+     */
+    @Test
+    public void bulkEditWrappersShortCircuitNullAndEmptyIdLists() {
+        Date now = new Date();
+        assertEquals(0, mItemDao.setArchivedByIds(null, true, now));
+        assertEquals(0, mItemDao.setArchivedByIds(new ArrayList<>(), true, now));
+        assertEquals(0, mItemDao.setLocationIdByIds(null, 1L, now));
+        assertEquals(0, mItemDao.setLocationIdByIds(new ArrayList<>(), 1L, now));
+        mItemDao.addTagToItemIds("bulk", null, now);
+        mItemDao.addTagToItemIds("bulk", new ArrayList<>(), now);
+        assertEquals(0, mItemDao.removeTagFromItemIds("bulk", null));
+        assertEquals(0, mItemDao.removeTagFromItemIds("bulk", new ArrayList<>()));
+
+        // nothing was written
+        assertTrue(mItemDao.findDistinctTags().isEmpty());
+        assertFalse(mItemDao.findItemById(mItemIds.get(0)).archived);
+    }
+
+    /**
+     * Pins the bulk location move/clear: a non-null id moves every given
+     * item INTO the location, null CLEARS their location (the "null = no
+     * location" convention of Item#locationId), both with the
+     * updated_date_time bump and the exact row count.
+     */
+    @Test
+    public void setLocationIdByIdsMovesAndClearsLocation() {
+        ItemLocationDao itemLocationDao = mAppDb.itemLocationDao();
+        ItemLocation garage = new ItemLocation();
+        garage.name = "Garage";
+        itemLocationDao.insertLocation(garage);
+        Item first = mInsertedItems.get(0);
+        Item second = mInsertedItems.get(1);
+        Date firstUpdatedBefore = first.updatedDateTime;
+        List<Long> ids = new ArrayList<>(Arrays.asList(first.id, second.id));
+
+        int moved = mItemDao.setLocationIdByIds(ids, garage.id, new Date());
+        assertEquals(2, moved);
+        assertEquals(garage.id, mItemDao.findItemById(first.id).locationId);
+        assertEquals(garage.id, mItemDao.findItemById(second.id).locationId);
+        assertTrue(mItemDao.findItemById(first.id).updatedDateTime.after(firstUpdatedBefore));
+
+        // null clears: the items are locationless again
+        int cleared = mItemDao.setLocationIdByIds(ids, null, new Date());
+        assertEquals(2, cleared);
+        assertNull(mItemDao.findItemById(first.id).locationId);
+        assertNull(mItemDao.findItemById(second.id).locationId);
+    }
+
+    /**
+     * Pins the bulk tag add's binary-exact dedup: re-adding an existing
+     * tag creates no second row, a partially-tagged set only grows by the
+     * untagged items, case-variants still coexist (tag matching is
+     * case-sensitive app-wide, same as the single-item add), and the
+     * inserted rows carry the caller's createdDateTime.
+     */
+    @Test
+    public void addTagToItemIdsDeduplicatesBinaryExactly() {
+        Item first = mInsertedItems.get(0);
+        Item second = mInsertedItems.get(1);
+        List<Long> bothIds = new ArrayList<>(Arrays.asList(first.id, second.id));
+
+        mItemDao.addTagToItemIds("beans", bothIds, new Date(0L));
+        // both items carry it, and the rows carry the caller's timestamp
+        assertEquals(new HashSet<>(bothIds), new HashSet<>(
+                mItemDao.findItemIdsByTags(new ArrayList<>(Collections.singletonList("beans")))));
+        List<ItemTag> firstTags = mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(first.id)));
+        assertEquals(1, firstTags.size());
+        assertEquals(new Date(0L), firstTags.get(0).createdDateTime);
+
+        // re-add over the SAME set: the dedup skips both items, no second rows
+        mItemDao.addTagToItemIds("beans", bothIds, new Date());
+        assertEquals(1, mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(first.id))).size());
+        assertEquals(1, mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(second.id))).size());
+
+        // partially-tagged set: only the untagged item grows
+        Item third = mInsertedItems.get(2);
+        mItemDao.addTagToItemIds("beans",
+                new ArrayList<>(Arrays.asList(first.id, third.id)), new Date());
+        assertEquals(1, mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(first.id))).size());
+        assertEquals(1, mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(third.id))).size());
+
+        // case-variant coexists on the already-"beans"-tagged item
+        mItemDao.addTagToItemIds("Beans",
+                new ArrayList<>(Collections.singletonList(first.id)), new Date());
+        List<ItemTag> variantTags = mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(first.id)));
+        assertEquals(2, variantTags.size());
+        Set<String> tagTexts = new HashSet<>();
+        for (ItemTag itemTag : variantTags) {
+            tagTexts.add(itemTag.tag);
+        }
+        assertEquals(new HashSet<>(Arrays.asList("beans", "Beans")), tagTexts);
+        // and the picker's distinct list sees both variants
+        assertTrue(mItemDao.findDistinctTags().containsAll(
+                new ArrayList<>(Arrays.asList("beans", "Beans"))));
+    }
+
+    /**
+     * Pins the bulk tag remove: only the given tag's rows are deleted (a
+     * coexisting other tag survives), only the given items are affected,
+     * and removing an absent tag removes nothing without error.
+     */
+    @Test
+    public void removeTagFromItemIdsDeletesOnlyMatchingRows() {
+        Item first = mInsertedItems.get(0);
+        Item second = mInsertedItems.get(1);
+        Item third = mInsertedItems.get(2);
+        mItemDao.addTagToItemIds("beans",
+                new ArrayList<>(Arrays.asList(first.id, second.id)), new Date());
+        mItemDao.addTagToItemIds("rice",
+                new ArrayList<>(Collections.singletonList(first.id)), new Date());
+
+        int removed = mItemDao.removeTagFromItemIds("beans",
+                new ArrayList<>(Collections.singletonList(first.id)));
+        assertEquals(1, removed);
+        // first keeps only "rice", second keeps "beans", third untouched
+        List<ItemTag> firstTags = mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(first.id)));
+        assertEquals(1, firstTags.size());
+        assertEquals("rice", firstTags.get(0).tag);
+        List<ItemTag> secondTags = mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(second.id)));
+        assertEquals(1, secondTags.size());
+        assertEquals("beans", secondTags.get(0).tag);
+        assertTrue(mItemDao.findItemTagsByItemIds(
+                new ArrayList<>(Collections.singletonList(third.id))).isEmpty());
+
+        // removing an absent tag is a silent zero
+        assertEquals(0, mItemDao.removeTagFromItemIds("nope",
+                new ArrayList<>(Collections.singletonList(first.id))));
+    }
+
+    /**
+     * Pins the archive-aware select-all id list: the active side and the
+     * archived side partition every id, and the unfiltered sibling
+     * {@link ItemDao#getAllItemIds()} keeps seeing BOTH sides (the
+     * export/backup shape must not drop archived rows).
+     */
+    @Test
+    public void findAllItemIdsFiltersByArchiveSide() {
+        assertEquals(new HashSet<>(mItemIds), new HashSet<>(mItemDao.findAllItemIds(false)));
+        assertTrue(mItemDao.findAllItemIds(true).isEmpty());
+
+        Item archivedItem = mInsertedItems.get(3);
+        archiveItem(archivedItem);
+        List<Long> activeIds = mItemDao.findAllItemIds(false);
+        assertEquals(ITEM_COUNT - 1, activeIds.size());
+        assertFalse(activeIds.contains(archivedItem.id));
+        assertEquals(Collections.singletonList(archivedItem.id),
+                mItemDao.findAllItemIds(true));
+        // the unfiltered sibling keeps both sides
+        assertEquals(ITEM_COUNT, mItemDao.getAllItemIds().size());
     }
 
     // static helper tests - moved from the JVM source set per owner decision

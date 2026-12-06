@@ -243,4 +243,20 @@
     <string name="open_in_open_products_facts">In Open Products Facts öffnen</string>
     <string name="open_in_open_pet_facts">In Open Pet Food Facts öffnen</string>
     <string name="open_product_online">Produkt online ansehen</string>
+
+    <!-- Massenbearbeitung der Artikelliste: Auswahl-Kontextaktionsleiste +
+         Tag-Mehrfachauswahl -->
+    <string name="action_add_tags">Tags hinzufügen</string>
+    <string name="action_remove_tags">Tags entfernen</string>
+    <string name="action_set_location">Ort festlegen</string>
+    <string name="title_select_tags">Tags auswählen</string>
+    <string name="action_add_new_tag">Neuen Tag hinzufügen</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>
+        <item quantity="other">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
 </resources>

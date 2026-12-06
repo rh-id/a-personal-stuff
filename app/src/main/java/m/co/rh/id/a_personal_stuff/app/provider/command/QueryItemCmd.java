@@ -1,5 +1,6 @@
 package m.co.rh.id.a_personal_stuff.app.provider.command;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -62,6 +63,29 @@ public class QueryItemCmd {
     public Single<List<String>> findDistinctTags() {
         return Single.fromCallable(() ->
                 mItemDao.findDistinctTags()).subscribeOn(Schedulers.from(mExecutorService));
+    }
+
+    /**
+     * The DISTINCT tag strings carried by ANY of the given items (the bulk
+     * remove-tags picker's candidate union). Chunked through
+     * {@link ItemDao#chunkIds}: a selection is user-data-sized and one
+     * IN () statement would hit the SQLite bind cap. Binary-exact
+     * distinctness (the LinkedHashSet), matching the app-wide tag
+     * semantics; empty/null input resolves to an empty list.
+     */
+    public Single<List<String>> findTagsByItemIds(List<Long> itemIds) {
+        return Single.fromCallable(() -> {
+            LinkedHashSet<String> tags = new LinkedHashSet<>();
+            if (itemIds != null && !itemIds.isEmpty()) {
+                for (List<Long> chunk : ItemDao.chunkIds(itemIds)) {
+                    for (ItemTag itemTag : mItemDao.findItemTagsByItemIds(chunk)) {
+                        tags.add(itemTag.tag);
+                    }
+                }
+            }
+            List<String> tagList = new ArrayList<>(tags);
+            return tagList;
+        }).subscribeOn(Schedulers.from(mExecutorService));
     }
 
     /**

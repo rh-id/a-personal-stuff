@@ -243,4 +243,21 @@
     <string name="open_in_open_products_facts">Avrir en Open Products Facts</string>
     <string name="open_in_open_pet_facts">Avrir en Open Pet Food Facts</string>
     <string name="open_product_online">Contemplar il product online</string>
+
+
+    <!-- Ediziun en massa da la glista d objects: barra d acziun da
+         tschernida + tschernida multipla da tags -->
+    <string name="action_add_tags">Agiuntar tags</string>
+    <string name="action_remove_tags">Allistar tags</string>
+    <string name="action_set_location">Definir il lieu</string>
+    <string name="title_select_tags">Tscherner tags</string>
+    <string name="action_add_new_tag">Agiuntar in nov tag</string>
+    <plurals name="plural_confirm_delete_items">
+        <item quantity="one">Vuls ti propi stizzar %1$d object? Tut las datas vi da el vegnan er stizzadas.</item>
+        <item quantity="other">Vuls ti propi stizzar %1$d objects? Tut las datas vi da els vegnan er stizzadas.</item>
+    </plurals>
+    <plurals name="plural_selected_count">
+        <item quantity="one">%1$d tschernì</item>
+        <item quantity="other">%1$d tschernids</item>
+    </plurals>
 </resources>

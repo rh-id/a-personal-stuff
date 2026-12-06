@@ -26,6 +26,7 @@ import m.co.rh.id.a_personal_stuff.app.ui.page.ItemsPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemStockMovementsPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.LocationPickerPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.SplashPage;
+import m.co.rh.id.a_personal_stuff.app.ui.page.TagsMultiSelectPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.StatisticsPage;
 import m.co.rh.id.a_personal_stuff.barcode.ui.NavBarcodeConfig;
 import m.co.rh.id.a_personal_stuff.base.constants.Routes;
@@ -91,6 +92,7 @@ public class NavigatorProvider implements ProviderDisposable {
         navMap.put(Routes.ITEM_DETAIL_PAGE, (args, activity) -> new ItemDetailPage());
         navMap.put(Routes.ITEM_SELECT_PAGE, (args, activity) -> new ItemSelectPage());
         navMap.put(Routes.ITEM_MULTI_SELECT_PAGE, (args, activity) -> new ItemMultiSelectPage());
+        navMap.put(Routes.ITEM_TAGS_MULTI_SELECT_PAGE, (args, activity) -> new TagsMultiSelectPage(TagsMultiSelectPage.Args.of(args)));
         navMap.put(Routes.ITEM_FILTER_PAGE, (args, activity) -> new ItemFilterPage(ItemFilterPage.Args.of(args)));
         navMap.put(Routes.ITEM_LOCATION_PICKER_PAGE, (args, activity) -> new LocationPickerPage(LocationPickerPage.Args.of(args)));
         navMap.put(Routes.ITEM_USAGES_PAGE, (args, activity) -> new ItemUsagesPage());

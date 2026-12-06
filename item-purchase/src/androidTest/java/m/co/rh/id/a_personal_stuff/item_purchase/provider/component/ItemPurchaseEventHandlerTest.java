@@ -17,7 +17,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -122,6 +125,41 @@ public class ItemPurchaseEventHandlerTest {
         // other items' rows survive untouched
         assertEquals(1, mDb.itemPurchaseDao().findItemPurchaseByItemId(survivingItemId).size());
         assertNotNull(mDb.itemPurchaseDao().findItemPurchaseImageByFileName("surviving_purchase.jpg"));
+    }
+
+    @Test
+    public void deletedItemsEventDeletesAllBatchedPurchaseRows() throws Exception {
+        Date now = new Date();
+
+        ItemPurchase firstPurchase = new ItemPurchase();
+        firstPurchase.itemId = 1L;
+        firstPurchase.description = "first batch purchase";
+        firstPurchase.amount = 1;
+        firstPurchase.cost = new BigDecimal("9.99");
+        firstPurchase.purchaseDateTime = now;
+        firstPurchase.createdDateTime = now;
+        mDb.itemPurchaseDao().insert(firstPurchase);
+
+        ItemPurchase secondPurchase = new ItemPurchase();
+        secondPurchase.itemId = 3L;
+        secondPurchase.description = "second batch purchase";
+        secondPurchase.amount = 1;
+        secondPurchase.cost = new BigDecimal("4.99");
+        secondPurchase.purchaseDateTime = now;
+        secondPurchase.createdDateTime = now;
+        mDb.itemPurchaseDao().insert(secondPurchase);
+
+        // one batch emission (once per bulk delete) whose ids include one
+        // with NO child rows at all: the bulk wipe must tolerate it
+        List<ItemState> batch = new ArrayList<>(Arrays.asList(
+                deletedItemState(1L),
+                deletedItemState(3L),
+                deletedItemState(5L)));
+
+        mNotifier.itemsDeleted(batch);
+
+        // the handler processes the event on its executor thread, so poll
+        assertTrue(AndroidTestUtils.await(() -> mDb.itemPurchaseDao().findAllItemPurchases().isEmpty()));
     }
 
     private ItemState deletedItemState(long itemId) {

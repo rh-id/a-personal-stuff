@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ONE menu file for both items pages' selection contextual action bar:
+     the hosting page hides what it cannot do at inflation time (ItemsPage
+     hides menu_action_unarchive; ArchivedItemsPage hides the active-only
+     set-location/tags/archive actions). Icons follow the toolbar-menu
+     convention (ic_*_white), since the CAB inherits the toolbar's styling
+     on this DarkActionBar theme. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <group>
+        <item
+            android:id="@+id/menu_action_select_all"
+            android:icon="@drawable/ic_select_all_white"
+            android:title="@string/select_all"
+            app:showAsAction="always" />
+        <item
+            android:id="@+id/menu_action_set_location"
+            android:icon="@drawable/ic_place_white"
+            android:title="@string/action_set_location"
+            app:showAsAction="ifRoom" />
+        <item
+            android:id="@+id/menu_action_add_tags"
+            android:icon="@drawable/ic_label_white"
+            android:title="@string/action_add_tags"
+            app:showAsAction="ifRoom" />
+        <item
+            android:id="@+id/menu_action_remove_tags"
+            android:icon="@drawable/ic_label_off_white"
+            android:title="@string/action_remove_tags"
+            app:showAsAction="ifRoom" />
+        <item
+            android:id="@+id/menu_action_archive"
+            android:icon="@drawable/ic_archive_white"
+            android:title="@string/title_archive"
+            app:showAsAction="ifRoom" />
+        <item
+            android:id="@+id/menu_action_unarchive"
+            android:icon="@drawable/ic_unarchive_white"
+            android:title="@string/title_unarchive"
+            app:showAsAction="ifRoom" />
+        <item
+            android:id="@+id/menu_action_delete"
+            android:icon="@drawable/ic_delete_forever_white"
+            android:title="@string/title_delete"
+            app:showAsAction="ifRoom" />
+    </group>
+</menu>
