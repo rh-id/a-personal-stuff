@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Features:
+* Locations/rooms for items: nested with breadcrumbs, assignable from the item or Settings; filter items by tags/locations, sort by tag
+* Bulk edit: long-press to select many (or all matching a search), then set location, add/remove tags, archive/unarchive or delete
+* Barcoded items can open in Open Food Facts, Open Beauty Facts, Open Products Facts and Open Pet Food Facts
+
+Fixes:
+* Barcode scanner stability (frame throttling, camera error handling) with vibration on successful scan
+* Scanner accessibility labels; flash button hidden when unsupported; toast when no app can open an external link

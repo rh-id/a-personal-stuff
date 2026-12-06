@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Fitur Baru:
+* Lokasi/ruang untuk item: bersarang dengan breadcrumb, bisa ditetapkan dari item atau Pengaturan; filter item berdasarkan tag/lokasi, urutkan berdasarkan tag
+* Edit massal: tekan lama untuk memilih banyak item (atau semua yang cocok dengan pencarian), lalu atur lokasi, tambah/hapus tag, arsipkan/pulihkan atau hapus
+* Item berbarcode bisa dibuka di Open Food Facts, Open Beauty Facts, Open Products Facts dan Open Pet Food Facts
+
+Perbaikan:
+* Stabilitas pemindai barcode (pembatasan frame, penanganan error kamera) dengan getaran saat pindaian berhasil
+* Label aksesibilitas pemindai; tombol flash disembunyikan bila tak didukung; toast saat tidak ada aplikasi yang bisa membuka tautan eksternal

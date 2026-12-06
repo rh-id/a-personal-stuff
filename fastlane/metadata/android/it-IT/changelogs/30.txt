@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Nuove funzionalità:
+* Posizioni/stanze per gli elementi: annidate con breadcrumb, assegnabili dall'elemento o dalle impostazioni; filtro elementi per tag/posizioni, ordinamento per tag
+* Modifica in blocco: pressione prolungata per selezionare più elementi (o tutti quelli corrispondenti a una ricerca), poi imposta posizione, aggiungi/rimuovi tag, archivia/ripristina o elimina
+* Gli elementi con codice a barre si aprono in Open Food Facts, Open Beauty Facts, Open Products Facts e Open Pet Food Facts
+
+Correzioni:
+* Stabilità dello scanner di codici a barre (limitazione frame, gestione errori fotocamera) con vibrazione alla scansione riuscita
+* Etichette di accessibilità dello scanner; pulsante flash nascosto se non supportato; toast quando nessuna app può aprire un link esterno

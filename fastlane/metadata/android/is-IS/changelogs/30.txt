@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Nýir eiginleikar:
+* Staðsetningar/herbergi fyrir hluti: stigvaxandi með brauðkrumuleið, úthlutanleg frá hlut eða í stillingum; sía hluti eftir merkjum/staðsetningum, raða eftir merki
+* Breyta mörgum í einu: ýttu lengi til að velja marga hluti (eða alla sem passa við leit), síðan setja staðsetningu, bæta við/fjarlægja merki, geyma/endurheimta eða eyða
+* Hlutir með strikamerki opnast í Open Food Facts, Open Beauty Facts, Open Products Facts og Open Pet Food Facts
+
+Villuleiðréttingar:
+* Stöðugleiki strikamerkjaskannans (þrotun myndramma, villumeðhöndlun myndavélar) og titringur við góða skönnun
+* Aðgengismerki skannans; blikknappur falinn ef óstuddur; tilkynning þegar ekkert forrit getur opnað ytra tengil

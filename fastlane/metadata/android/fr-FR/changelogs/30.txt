@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Nouvelles fonctionnalités :
+* Emplacements/pièces pour les éléments : imbriqués avec fil d'Ariane, assignables depuis l'élément ou les paramètres ; filtre des éléments par étiquettes/emplacements, tri par étiquette
+* Édition groupée : appui long pour sélectionner plusieurs éléments (ou tous ceux correspondant à une recherche), puis définir l'emplacement, ajouter/retirer des étiquettes, archiver/restaurer ou supprimer
+* Les éléments avec code-barres s'ouvrent dans Open Food Facts, Open Beauty Facts, Open Products Facts et Open Pet Food Facts
+
+Corrections :
+* Stabilité du scanner de code-barres (limitation des images, gestion des erreurs caméra) avec vibration au scan réussi
+* Libellés d'accessibilité du scanner ; bouton flash masqué si non pris en charge ; message quand aucune app ne peut ouvrir un lien externe

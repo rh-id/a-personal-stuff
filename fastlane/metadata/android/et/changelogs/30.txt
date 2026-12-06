@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Uued funktsioonid:
+* Esemete asukohad/toad: pesastatud asukohad, määratav esemest või seadetest; esemete filtrimine siltide/asukohtade järgi, sortimine sildi järgi
+* Hulgiredigeerimine: pikalt vajutades vali mitu eset (või kõik otsingule vastavad), seejärel määra asukoht, lisa/eemalda silte, arhiveeri/taasta või kustuta
+* Triipkoodiga esemed saab avada Open Food Facts, Open Beauty Facts, Open Products Facts ja Open Pet Food Facts andmebaasides
+
+Veaparandused:
+* Triipkoodiskanneri stabiilsus (kaadrite ahendamine, kaamera vigade käsitlemine) ja vibratsioon edukal skannimisel
+* Skanneri hõlbustusmärgendused; vilkuri nupp peidetakse, kui see pole toetatud; hüpikteatis, kui ükski rakendus ei saa välist linki avada

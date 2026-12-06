@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Neue Funktionen:
+* Orte/Räume für Artikel: verschachtelt mit Brotkrumen-Navigation, zuweisbar aus dem Artikel oder den Einstellungen; Artikel nach Tags/Orten filtern, nach Tag sortieren
+* Massenbearbeitung: lange drücken, um mehrere auszuwählen (oder alle Treffer einer Suche), dann Ort setzen, Tags hinzufügen/entfernen, archivieren/wiederherstellen oder löschen
+* Artikel mit Barcode öffnen in Open Food Facts, Open Beauty Facts, Open Products Facts und Open Pet Food Facts
+
+Fehlerbehebungen:
+* Stabilität des Barcode-Scanners (Frame-Drosselung, Kamera-Fehlerbehandlung) mit Vibration bei erfolgreichem Scan
+* Accessibility-Beschriftungen im Scanner; Blitz-Button ausgeblendet, wenn nicht unterstützt; Toast, wenn keine App externe Links öffnen kann

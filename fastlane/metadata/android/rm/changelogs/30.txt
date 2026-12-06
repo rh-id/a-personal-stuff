@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Novas funcziuns:
+* Lieus/stanzas per objects: gerarchics cun fil da mieg, attribuibels da l'object u da las opziuns; filtrar objects tenor tags/lieus, urdar tenor tag
+* Editar en massa: smatgar lung per selecziunar blers objects (u tut che correspunda a la tschertga), alura definir il lieu, agiuntar/allontanar tags, arcunar/restituir u stizzir
+* Objects cun code da stgalin pon vegnir averts en Open Food Facts, Open Beauty Facts, Open Products Facts ed Open Pet Food Facts
+
+Correcziuns:
+* Stabilitad da la scannada da codes da stgalin (limitaziun da frames, favr da sbagls da la camera) cun vibrar suenter ina scannada reussida
+* Etichettas d'accessibilitad per la scannada; il bouton flash vegn zuppentà sche betg sustenì; avis sch'ina app po avrir in link extern

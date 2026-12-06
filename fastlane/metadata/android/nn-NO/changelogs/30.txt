@@ -1,0 +1,10 @@
+Release 2.6.0+30
+
+Nye funksjonar:
+* Plasseringar/rom for gjenstandar: nestede med brødsmulesti, kan tildelast frå gjenstand eller innstillingar; filtrer gjenstandar etter merke/plasseringar, sorter etter merke
+* Masse redigering: langt trykk for å velje mange gjenstandar (eller alle som treff eit søk), deretter set plassering, legg til/fjern merke, arkiver/gjenopprett eller slett
+* Gjenstandar med strekkode kan opnast i Open Food Facts, Open Beauty Facts, Open Products Facts og Open Pet Food Facts
+
+Feilrettingar:
+* Stabilitet for strekkodeskannaren (bilderate, kamerafeilhåndtering) med vibrasjon ved vellykka skann
+* Tilgjengelegheitsetikettar for skannaren; blitzknapp skjulast når ustøtta; melding når ingen app kan opna ekstern lenkje
