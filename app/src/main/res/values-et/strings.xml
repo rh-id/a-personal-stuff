@@ -251,6 +251,13 @@
     <string name="action_set_location">Määra asukoht</string>
     <string name="title_select_tags">Vali sildid</string>
     <string name="action_add_new_tag">Lisa uus silt</string>
+    <!-- Biomeetriline rakenduse lukk -->
+    <string name="app_lock_title">Personal Stuff on lukus</string>
+    <string name="app_lock_description">Jätkamiseks ava lukk</string>
+    <string name="app_lock_unlock_button">Ava lukk</string>
+    <string name="app_lock_no_auth">Ekraanilukk või biomeetria pole saadaval. Seadista seadme sätetes ekraanilukk ja ava rakendus uuesti.</string>
+    <string name="app_lock_open_security_settings">Ava turvasätted</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Kas oled kindel, et soovid kustutada %1$d ese? Kõik selle kohta salvestatu kustutatakse samuti.</item>
         <item quantity="other">Kas oled kindel, et soovid kustutada %1$d eset? Kõik nende kohta salvestatu kustutatakse samuti.</item>

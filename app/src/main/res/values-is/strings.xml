@@ -252,6 +252,13 @@
     <string name="action_set_location">Staðsetja</string>
     <string name="title_select_tags">Velja merki</string>
     <string name="action_add_new_tag">Bæta við nýju merki</string>
+    <!-- Líffræðileg forritslás -->
+    <string name="app_lock_title">Personal Stuff er læst</string>
+    <string name="app_lock_description">Aflæstu til að halda áfram</string>
+    <string name="app_lock_unlock_button">Aflæsa</string>
+    <string name="app_lock_no_auth">Skjálæsing eða líffræðileg auðkenning er ekki tiltæk. Settu upp skjálæsingu í kerfisstillingum og opnaðu forritið aftur.</string>
+    <string name="app_lock_open_security_settings">Opna öryggisstillingar</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Ertu viss um að þú viljir eyða %1$d hlut? Öllu sem skráð er um hann verður eytt líka.</item>
         <item quantity="other">Ertu viss um að þú viljir eyða %1$d hlutum? Öllu sem skráð er um þá verður eytt líka.</item>

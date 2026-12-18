@@ -252,6 +252,13 @@
     <string name="action_set_location">Vel plassering</string>
     <string name="title_select_tags">Vel merke</string>
     <string name="action_add_new_tag">Legg til nytt merke</string>
+    <!-- Biometrisk app-lås -->
+    <string name="app_lock_title">Personal Stuff er låst</string>
+    <string name="app_lock_description">Lås opp for å halde fram</string>
+    <string name="app_lock_unlock_button">Lås opp</string>
+    <string name="app_lock_no_auth">Skjermlås eller biometri er ikkje tilgjengeleg. Sett opp ein skjermlås i innstillingane på eininga, og opna appen på nytt.</string>
+    <string name="app_lock_open_security_settings">Opna tryggleiksinnstillingar</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Er du sikker på at du vil slette %1$d gjenstand? Alt som er registrert om den vert òg sletta.</item>
         <item quantity="other">Er du sikker på at du vil slette %1$d gjenstandar? Alt som er registrert om dei vert òg sletta.</item>

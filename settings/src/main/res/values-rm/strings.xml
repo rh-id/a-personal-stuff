@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Ultim backup: %s</string>
     <string name="auto_backup_last_failure">Backup falì: %s</string>
     <string name="manage_locations">Administrar lieus</string>
+    <string name="security_settings">Segirezza</string>
+    <string name="settings_use_app_lock">Bloccada da l\'app</string>
+    <string name="settings_use_app_lock_unavailable">Nagina bloccada da visur u biometria è installada sin quest apparat</string>
+    <string name="security_settings_auth_title">Autentificar per midlar la bloccada da l\'app</string>
+    <string name="security_settings_auth_subtitle">Confirma tia identitad per midlar la bloccada da l\'app</string>
 </resources>

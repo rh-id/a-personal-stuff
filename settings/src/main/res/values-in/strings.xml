@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Pencadangan terakhir: %s</string>
     <string name="auto_backup_last_failure">Pencadangan gagal: %s</string>
     <string name="manage_locations">Kelola lokasi</string>
+    <string name="security_settings">Keamanan</string>
+    <string name="settings_use_app_lock">Kunci aplikasi</string>
+    <string name="settings_use_app_lock_unavailable">Tidak ada kunci layar atau biometrik yang disiapkan di perangkat ini</string>
+    <string name="security_settings_auth_title">Autentikasi untuk mengubah kunci aplikasi</string>
+    <string name="security_settings_auth_subtitle">Verifikasi identitas Anda untuk mengubah setelan kunci aplikasi</string>
 </resources>

@@ -19,6 +19,7 @@ import m.co.rh.id.a_personal_stuff.app.ui.page.DonationsPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ExportOptionsSVDialog;
 import m.co.rh.id.a_personal_stuff.app.ui.page.HomePage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemDetailPage;
+import m.co.rh.id.a_personal_stuff.app.ui.page.LockPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemFilterPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemMultiSelectPage;
 import m.co.rh.id.a_personal_stuff.app.ui.page.ItemSelectPage;
@@ -84,6 +85,10 @@ public class NavigatorProvider implements ProviderDisposable {
         Map<String, StatefulViewFactory> navMap = new ArrayMap<>();
         navMap.put(Routes.SPLASH_PAGE, (args, activity) -> new SplashPage(Routes.HOME_PAGE));
         navMap.put(Routes.HOME_PAGE, (args, activity) -> new HomePage());
+        // always registered (not only as initial route): the lock page is
+        // also pushed over restored stacks by MainActivity's lock-gate
+        // listener and can be deserialized from a snapshot where it was top
+        navMap.put(Routes.APP_LOCK_PAGE, (args, activity) -> new LockPage());
         navMap.put(Routes.SETTINGS_PAGE, (args, activity) -> new SettingsPage());
         navMap.put(Routes.DONATIONS_PAGE, (args, activity) -> new DonationsPage());
         navMap.put(Routes.ITEMS_PAGE, (args, activity) -> new ItemsPage());

@@ -252,6 +252,13 @@
     <string name="action_set_location">Atur lokasi</string>
     <string name="title_select_tags">Pilih tag</string>
     <string name="action_add_new_tag">Tambah tag baru</string>
+    <!-- Kunci aplikasi biometrik -->
+    <string name="app_lock_title">Personal Stuff terkunci</string>
+    <string name="app_lock_description">Buka kunci untuk melanjutkan</string>
+    <string name="app_lock_unlock_button">Buka kunci</string>
+    <string name="app_lock_no_auth">Kunci layar atau biometrik tidak tersedia. Siapkan kunci layar di setelan perangkat, lalu buka kembali aplikasi.</string>
+    <string name="app_lock_open_security_settings">Buka setelan keamanan</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="other">Apakah Anda yakin ingin menghapus %1$d item? Semua data yang tercatat tentangnya juga akan dihapus.</item>
     </plurals>

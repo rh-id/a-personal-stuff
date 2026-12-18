@@ -251,6 +251,13 @@
     <string name="action_set_location">设置位置</string>
     <string name="title_select_tags">选择标签</string>
     <string name="action_add_new_tag">添加新标签</string>
+    <!-- 生物识别应用锁 -->
+    <string name="app_lock_title">Personal Stuff 已锁定</string>
+    <string name="app_lock_description">解锁以继续</string>
+    <string name="app_lock_unlock_button">解锁</string>
+    <string name="app_lock_no_auth">屏幕锁定或生物识别不可用。请在设备设置中设置屏幕锁定，然后重新打开应用。</string>
+    <string name="app_lock_open_security_settings">打开安全设置</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="other">确定要删除 %1$d 个条目吗？其所有记录信息也将一并删除。</item>
     </plurals>

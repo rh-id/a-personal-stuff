@@ -252,6 +252,13 @@
     <string name="action_set_location">Definir il lieu</string>
     <string name="title_select_tags">Tscherner tags</string>
     <string name="action_add_new_tag">Agiuntar in nov tag</string>
+    <!-- Bloccada biometrica da l\'app -->
+    <string name="app_lock_title">Personal Stuff è bloccà</string>
+    <string name="app_lock_description">Sblocca per cuntinuar</string>
+    <string name="app_lock_unlock_button">Sbloccar</string>
+    <string name="app_lock_no_auth">Bloccada da visur u biometria n\'è betga disponibla. Configurescha ina bloccada da visur en las opziuns dall\'apparat ed avra l\'applicaziun anc ina giada.</string>
+    <string name="app_lock_open_security_settings">Avrir las opziuns da segirezza</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Vuls ti propi stizzar %1$d object? Tut las datas vi da el vegnan er stizzadas.</item>
         <item quantity="other">Vuls ti propi stizzar %1$d objects? Tut las datas vi da els vegnan er stizzadas.</item>

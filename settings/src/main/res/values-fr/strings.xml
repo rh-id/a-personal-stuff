@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Dernière sauvegarde : %s</string>
     <string name="auto_backup_last_failure">Échec de la sauvegarde : %s</string>
     <string name="manage_locations">Gérer les emplacements</string>
+    <string name="security_settings">Sécurité</string>
+    <string name="settings_use_app_lock">Verrouillage de l\'application</string>
+    <string name="settings_use_app_lock_unavailable">Aucun verrouillage d\'écran ni biométrie n\'est configuré sur cet appareil</string>
+    <string name="security_settings_auth_title">S\'authentifier pour modifier le verrouillage de l\'application</string>
+    <string name="security_settings_auth_subtitle">Vérifiez votre identité pour modifier le réglage du verrouillage</string>
 </resources>

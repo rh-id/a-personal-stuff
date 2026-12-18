@@ -257,6 +257,13 @@
     <string name="action_set_location">Set location</string>
     <string name="title_select_tags">Select tags</string>
     <string name="action_add_new_tag">Add new tag</string>
+    <!-- Biometric app lock -->
+    <string name="app_lock_title">Personal Stuff is locked</string>
+    <string name="app_lock_description">Unlock to continue</string>
+    <string name="app_lock_unlock_button">Unlock</string>
+    <string name="app_lock_no_auth">Screen lock or biometrics are not available. Set up a screen lock in device settings, then reopen the app.</string>
+    <string name="app_lock_open_security_settings">Open security settings</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Are you sure you want to delete %1$d item? Everything recorded about it will be deleted too.</item>
         <item quantity="other">Are you sure you want to delete %1$d items? Everything recorded about them will be deleted too.</item>

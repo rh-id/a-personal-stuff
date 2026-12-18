@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Last backup: %s</string>
     <string name="auto_backup_last_failure">Backup failed: %s</string>
     <string name="manage_locations">Manage locations</string>
+    <string name="security_settings">Security</string>
+    <string name="settings_use_app_lock">App lock</string>
+    <string name="settings_use_app_lock_unavailable">No screen lock or biometrics is set up on this device</string>
+    <string name="security_settings_auth_title">Authenticate to change the app lock</string>
+    <string name="security_settings_auth_subtitle">Verify your identity to change the app lock setting</string>
 </resources>

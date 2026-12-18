@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Síðasta afritun: %s</string>
     <string name="auto_backup_last_failure">Afritun mistókst: %s</string>
     <string name="manage_locations">Stjórna staðsetningum</string>
+    <string name="security_settings">Öryggi</string>
+    <string name="settings_use_app_lock">Forritslás</string>
+    <string name="settings_use_app_lock_unavailable">Skjálæsing eða líffræðileg auðkenning er ekki uppsett á þessu tæki</string>
+    <string name="security_settings_auth_title">Auðkennstu til að breyta forritslæsingu</string>
+    <string name="security_settings_auth_subtitle">Staðfestu auðkenni þitt til að breyta forritslæsingu</string>
 </resources>

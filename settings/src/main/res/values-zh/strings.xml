@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">上次备份：%s</string>
     <string name="auto_backup_last_failure">备份失败：%s</string>
     <string name="manage_locations">管理位置</string>
+    <string name="security_settings">安全</string>
+    <string name="settings_use_app_lock">应用锁</string>
+    <string name="settings_use_app_lock_unavailable">此设备未设置屏幕锁定或生物识别</string>
+    <string name="security_settings_auth_title">验证以更改应用锁</string>
+    <string name="security_settings_auth_subtitle">验证身份以更改应用锁设置</string>
 </resources>

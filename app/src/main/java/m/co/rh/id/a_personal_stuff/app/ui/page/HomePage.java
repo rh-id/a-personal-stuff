@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -34,6 +35,7 @@ import m.co.rh.id.a_personal_stuff.app.provider.command.GenerateShoppingListCmd;
 import m.co.rh.id.a_personal_stuff.app.provider.command.QueryItemCmd;
 import m.co.rh.id.a_personal_stuff.app.provider.component.AppNotificationHandler;
 import m.co.rh.id.a_personal_stuff.app.provider.component.InventoryStatsCalculator;
+import m.co.rh.id.a_personal_stuff.base.BaseApplication;
 import m.co.rh.id.a_personal_stuff.app.ui.model.DashboardData;
 import m.co.rh.id.a_personal_stuff.base.constants.Routes;
 import m.co.rh.id.a_personal_stuff.base.entity.Item;
@@ -54,6 +56,7 @@ import m.co.rh.id.a_personal_stuff.item_purchase.ui.page.ItemPurchaseDetailPage;
 import m.co.rh.id.a_personal_stuff.item_reminder.entity.ItemReminder;
 import m.co.rh.id.a_personal_stuff.item_reminder.ui.page.ItemReminderDetailPage;
 import m.co.rh.id.a_personal_stuff.item_usage.ui.page.ItemUsageDetailPage;
+import m.co.rh.id.a_personal_stuff.settings.provider.component.AppLockManager;
 import m.co.rh.id.a_personal_stuff.settings.provider.component.SettingsSharedPreferences;
 import m.co.rh.id.alogger.ILogger;
 import m.co.rh.id.anavigator.NavRoute;
@@ -161,6 +164,52 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
                 mDrawerLayout.open();
             }
         };
+    }
+
+    @Override
+    protected void initState(Activity activity) {
+        super.initState(activity);
+        // Lock gate, entry point 1 of 3 — the APP-OPEN engagement. The
+        // initial route is ALWAYS the splash page (NavigatorProvider), so the
+        // app keeps its normal splash flow; by the time this home page lands
+        // (splash has popped itself via replace), the lock is engaged ON TOP
+        // of this page. Pushing here — and NOT over the splash — is load
+        // bearing: SplashPage's delayed replace() swaps the TOP route, which
+        // would discard a lock pushed over the splash. initState (runs once
+        // per instance) is the hook instead of createView, so a
+        // reBuildAllRoute (theme/config change) never re-engages; the
+        // deserialized-restore case never reaches here either (initState is
+        // skipped for restored instances) because MainActivity's gate
+        // listener owns that path. shouldEngageLock() consults the
+        // device-unlock grace: opening the app right after unlocking the
+        // phone skips the prompt. The push self-queues through the
+        // navigator's pending-route mechanism (this runs inside HOME's
+        // buildView, while the navigator is mid-navigation).
+        AppLockManager appLockManager = BaseApplication.of(activity).getProvider()
+                .get(AppLockManager.class);
+        if (!appLockManager.shouldEngageLock()) {
+            // trust-veto (device-unlock grace) or feature-disabled: the
+            // session is trusted — mark it unlocked, and flush the
+            // notification intents MainActivity.onCreate may have stashed
+            // while isLocked() was still true (no LockPage will exist to
+            // drain them on this path; a no-op when nothing was stashed)
+            appLockManager.markUnlocked();
+            appLockManager.flushPendingIntents(mAppNotificationHandler);
+            // initState runs during the async splash→home replace, which
+            // lands AFTER MainActivity.onResume — onResume already held
+            // FLAG_SECURE against the fresh (still-locked) manager, so
+            // clear it here or screencaps stay black until the next
+            // pause/resume cycle
+            activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            return;
+        }
+        NavRoute currentRoute = mNavigator == null ? null : mNavigator.getCurrentRoute();
+        String currentRouteName = currentRoute == null ? null : currentRoute.getRouteName();
+        if (Routes.APP_LOCK_PAGE.equals(currentRouteName)) {
+            return;
+        }
+        appLockManager.noteLockEngaged(AppLockManager.MODE_OVERLAY);
+        mNavigator.push(Routes.APP_LOCK_PAGE);
     }
 
     @Override

@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Ultimo backup: %s</string>
     <string name="auto_backup_last_failure">Backup non riuscito: %s</string>
     <string name="manage_locations">Gestisci posizioni</string>
+    <string name="security_settings">Sicurezza</string>
+    <string name="settings_use_app_lock">Blocco app</string>
+    <string name="settings_use_app_lock_unavailable">Nessun blocco schermo o biometria è configurato su questo dispositivo</string>
+    <string name="security_settings_auth_title">Autentica per modificare il blocco app</string>
+    <string name="security_settings_auth_subtitle">Verifica la tua identità per modificare l\'impostazione del blocco app</string>
 </resources>

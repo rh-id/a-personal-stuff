@@ -25,6 +25,10 @@ public interface IItemReminderNotificationHandler {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID_ITEM_REMINDER,
                     name, importance);
             channel.setDescription(description);
+            // NOTE: channel-level lockscreen visibility is ignored by stock
+            // AOSP (lockscreenVisibility is stripped at creation and never
+            // updated for existing channels) — the lockscreen policy is set
+            // on the notification builders (VISIBILITY_SECRET) instead.
 
             NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
             notificationManager.createNotificationChannel(channel);

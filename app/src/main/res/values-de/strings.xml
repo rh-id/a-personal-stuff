@@ -251,6 +251,13 @@
     <string name="action_set_location">Ort festlegen</string>
     <string name="title_select_tags">Tags auswählen</string>
     <string name="action_add_new_tag">Neuen Tag hinzufügen</string>
+    <!-- Biometrische App-Sperre -->
+    <string name="app_lock_title">Personal Stuff ist gesperrt</string>
+    <string name="app_lock_description">Entsperren, um fortzufahren</string>
+    <string name="app_lock_unlock_button">Entsperren</string>
+    <string name="app_lock_no_auth">Displaysperre oder Biometrie sind nicht verfügbar. Richte eine Displaysperre in den Geräteeinstellungen ein und öffne die App erneut.</string>
+    <string name="app_lock_open_security_settings">Sicherheitseinstellungen öffnen</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>
         <item quantity="other">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>

@@ -3,6 +3,7 @@ package m.co.rh.id.a_personal_stuff.base.constants;
 public class Routes {
     public static final String SPLASH_PAGE = "splash";
     public static final String HOME_PAGE = "/";
+    public static final String APP_LOCK_PAGE = "/app-lock";
     public static final String SETTINGS_PAGE = "/settings";
     public static final String DONATIONS_PAGE = "/donations";
     public static final String ITEMS_PAGE = "/items";

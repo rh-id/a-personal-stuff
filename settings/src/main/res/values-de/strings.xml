@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Letztes Backup: %s</string>
     <string name="auto_backup_last_failure">Backup fehlgeschlagen: %s</string>
     <string name="manage_locations">Orte verwalten</string>
+    <string name="security_settings">Sicherheit</string>
+    <string name="settings_use_app_lock">App-Sperre</string>
+    <string name="settings_use_app_lock_unavailable">Auf diesem Gerät ist keine Displaysperre oder Biometrie eingerichtet</string>
+    <string name="security_settings_auth_title">Authentifizieren, um die App-Sperre zu ändern</string>
+    <string name="security_settings_auth_subtitle">Identität bestätigen, um die App-Sperre-Einstellung zu ändern</string>
 </resources>

@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Siste sikkerhetskopi: %s</string>
     <string name="auto_backup_last_failure">Sikkerhetskopiering mislyktes: %s</string>
     <string name="manage_locations">Administrer plasseringer</string>
+    <string name="security_settings">Sikkerhet</string>
+    <string name="settings_use_app_lock">App-lås</string>
+    <string name="settings_use_app_lock_unavailable">Ingen skjermlås eller biometri er satt opp på denne enheten</string>
+    <string name="security_settings_auth_title">Autentiser for å endre app-låsen</string>
+    <string name="security_settings_auth_subtitle">Bekreft identiteten din for å endre innstillingen for app-lås</string>
 </resources>

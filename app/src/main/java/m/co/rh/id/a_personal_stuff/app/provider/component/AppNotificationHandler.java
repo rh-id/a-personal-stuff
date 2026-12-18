@@ -42,10 +42,11 @@ import m.co.rh.id.a_personal_stuff.item_lending.provider.component.ILendingNotif
 import m.co.rh.id.a_personal_stuff.item_reminder.dao.ItemReminderDao;
 import m.co.rh.id.a_personal_stuff.item_reminder.entity.ItemReminder;
 import m.co.rh.id.a_personal_stuff.item_reminder.provider.component.IItemReminderNotificationHandler;
+import m.co.rh.id.a_personal_stuff.settings.provider.component.AppLockManager;
 import m.co.rh.id.a_personal_stuff.settings.provider.component.SettingsSharedPreferences;
 import m.co.rh.id.aprovider.Provider;
 
-public class AppNotificationHandler implements IItemReminderNotificationHandler, ILendingNotificationHandler {
+public class AppNotificationHandler implements IItemReminderNotificationHandler, ILendingNotificationHandler, AppLockManager.PendingIntentProcessor {
     static final String KEY_INT_REQUEST_ID = "KEY_INT_REQUEST_ID";
     public static final String CHANNEL_ID_INVENTORY_ALERT = "CHANNEL_ID_INVENTORY_ALERT";
     public static final String GROUP_KEY_INVENTORY_ALERT = "GROUP_KEY_INVENTORY_ALERT";
@@ -166,6 +167,16 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
         String title = mAppContext.getString(R.string.notification_title_item_reminder_, item.name);
         String content = itemReminder.message;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(mAppContext, CHANNEL_ID_ITEM_REMINDER)
+                // VISIBILITY_SECRET: the notification is omitted from the
+                // secure lockscreen entirely (only the system's collapsed
+                // count shows), regardless of the device-wide
+                // Show-all/Hide-sensitive setting — that setting governs
+                // PRIVATE-level content only. Notification.visibility
+                // already defaults to PRIVATE, so SECRET is what makes the
+                // redaction guaranteed. Applies on every supported API
+                // level (NotificationCompat maps it to
+                // Notification.visibility; pre-26 has no channels).
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setSmallIcon(m.co.rh.id.a_personal_stuff.base.R.drawable.ic_notification_launcher)
                 .setColorized(true)
                 .setColor(ContextCompat.getColor(mAppContext, m.co.rh.id.a_personal_stuff.base.R.color.daynight_light_green_600_green_600))
@@ -219,6 +230,16 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
         // the reminder notification surfaces its message
         String content = itemLending.borrowerName;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(mAppContext, CHANNEL_ID_ITEM_LENDING_RETURN)
+                // VISIBILITY_SECRET: the notification is omitted from the
+                // secure lockscreen entirely (only the system's collapsed
+                // count shows), regardless of the device-wide
+                // Show-all/Hide-sensitive setting — that setting governs
+                // PRIVATE-level content only. Notification.visibility
+                // already defaults to PRIVATE, so SECRET is what makes the
+                // redaction guaranteed. Applies on every supported API
+                // level (NotificationCompat maps it to
+                // Notification.visibility; pre-26 has no channels).
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setSmallIcon(m.co.rh.id.a_personal_stuff.base.R.drawable.ic_notification_launcher)
                 .setColorized(true)
                 .setColor(ContextCompat.getColor(mAppContext, m.co.rh.id.a_personal_stuff.base.R.color.daynight_light_green_600_green_600))
@@ -301,6 +322,16 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
         String title = mAppContext.getString(R.string.notification_title_inventory_alert_, affectedCount);
         String content = TextUtils.join("\n", lines);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(mAppContext, CHANNEL_ID_INVENTORY_ALERT)
+                // VISIBILITY_SECRET: the notification is omitted from the
+                // secure lockscreen entirely (only the system's collapsed
+                // count shows), regardless of the device-wide
+                // Show-all/Hide-sensitive setting — that setting governs
+                // PRIVATE-level content only. Notification.visibility
+                // already defaults to PRIVATE, so SECRET is what makes the
+                // redaction guaranteed. Applies on every supported API
+                // level (NotificationCompat maps it to
+                // Notification.visibility; pre-26 has no channels).
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setSmallIcon(m.co.rh.id.a_personal_stuff.base.R.drawable.ic_notification_launcher)
                 .setColorized(true)
                 .setColor(ContextCompat.getColor(mAppContext, m.co.rh.id.a_personal_stuff.base.R.color.daynight_light_green_600_green_600))
@@ -385,6 +416,10 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID_INVENTORY_ALERT,
                     name, importance);
             channel.setDescription(description);
+            // NOTE: channel-level lockscreen visibility is ignored by stock
+            // AOSP (lockscreenVisibility is stripped at creation and never
+            // updated for existing channels) — the lockscreen policy is set
+            // on the notification builders (VISIBILITY_SECRET) instead.
 
             NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
             notificationManager.createNotificationChannel(channel);

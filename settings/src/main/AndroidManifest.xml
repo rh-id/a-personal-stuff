@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- androidx.biometric declares minSdk 23 (moved from 21); the module keeps
+         minSdk 21 and gates every biometric call behind a runtime SDK_INT >= 23
+         check (see AppLockAuth), so the library is safe to ship on 21-22 where
+         its APIs are simply never invoked. -->
+    <uses-sdk tools:overrideLibrary="androidx.biometric" />
 
 </manifest>

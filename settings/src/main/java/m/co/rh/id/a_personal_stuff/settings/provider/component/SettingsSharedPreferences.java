@@ -31,6 +31,8 @@ public class SettingsSharedPreferences {
     public static final boolean DEFAULT_DYNAMIC_COLORS_ENABLED = true;
     /** Default: automatic scheduled backup is disabled. */
     public static final boolean DEFAULT_AUTO_BACKUP_ENABLED = false;
+    /** Default: biometric app lock is disabled. */
+    public static final boolean DEFAULT_APP_LOCK_ENABLED = false;
     /** Default backup interval in days: 30. */
     public static final int DEFAULT_AUTO_BACKUP_INTERVAL_DAYS = 30;
     /**
@@ -65,6 +67,8 @@ public class SettingsSharedPreferences {
     private String mDynamicColorsEnabledKey;
     private BehaviorSubject<Boolean> mAutoBackupEnabled;
     private String mAutoBackupEnabledKey;
+    private BehaviorSubject<Boolean> mAppLockEnabled;
+    private String mAppLockEnabledKey;
     private BehaviorSubject<Integer> mAutoBackupIntervalDays;
     private String mAutoBackupIntervalDaysKey;
     private BehaviorSubject<String> mAutoBackupTreeUri;
@@ -89,6 +93,7 @@ public class SettingsSharedPreferences {
         mDigestMaxNames = BehaviorSubject.createDefault(DEFAULT_DIGEST_MAX_NAMES);
         mDynamicColorsEnabled = BehaviorSubject.createDefault(DEFAULT_DYNAMIC_COLORS_ENABLED);
         mAutoBackupEnabled = BehaviorSubject.createDefault(DEFAULT_AUTO_BACKUP_ENABLED);
+        mAppLockEnabled = BehaviorSubject.createDefault(DEFAULT_APP_LOCK_ENABLED);
         mAutoBackupIntervalDays = BehaviorSubject.createDefault(DEFAULT_AUTO_BACKUP_INTERVAL_DAYS);
         mAutoBackupTreeUri = BehaviorSubject.createDefault(DEFAULT_AUTO_BACKUP_TREE_URI);
         mAutoBackupLastSuccessDateTime = BehaviorSubject.createDefault(DEFAULT_AUTO_BACKUP_LAST_SUCCESS_DATE_TIME);
@@ -154,6 +159,13 @@ public class SettingsSharedPreferences {
                 mAutoBackupEnabledKey,
                 mAutoBackupEnabled.getValue());
         setAutoBackupEnabled(autoBackupEnabled);
+
+        mAppLockEnabledKey = SHARED_PREFERENCES_NAME
+                + ".appLockEnabled";
+        boolean appLockEnabled = mSharedPreferences.getBoolean(
+                mAppLockEnabledKey,
+                mAppLockEnabled.getValue());
+        setAppLockEnabled(appLockEnabled);
 
         mAutoBackupIntervalDaysKey = SHARED_PREFERENCES_NAME
                 + ".autoBackupIntervalDays";
@@ -347,6 +359,26 @@ public class SettingsSharedPreferences {
 
     public Flowable<Boolean> getAutoBackupEnabledFlow() {
         return Flowable.fromObservable(mAutoBackupEnabled, BackpressureStrategy.BUFFER);
+    }
+
+    private void appLockEnabled(boolean enabled) {
+        mAppLockEnabled.onNext(enabled);
+        mExecutorService.execute(() ->
+                mSharedPreferences.edit().putBoolean(mAppLockEnabledKey, enabled)
+                        .commit());
+    }
+
+    public void setAppLockEnabled(boolean enabled) {
+        appLockEnabled(enabled);
+    }
+
+    public boolean isAppLockEnabled() {
+        Boolean current = mAppLockEnabled.getValue();
+        return current != null ? current : DEFAULT_APP_LOCK_ENABLED;
+    }
+
+    public Flowable<Boolean> getAppLockEnabledFlow() {
+        return Flowable.fromObservable(mAppLockEnabled, BackpressureStrategy.BUFFER);
     }
 
     private void autoBackupIntervalDays(int days) {

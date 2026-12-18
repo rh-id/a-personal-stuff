@@ -15,6 +15,7 @@ import m.co.rh.id.a_personal_stuff.settings.ui.component.AutoBackupMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.LicensesMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.LocationsMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.LogMenuSV;
+import m.co.rh.id.a_personal_stuff.settings.ui.component.SecurityMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.ThemeMenuSV;
 import m.co.rh.id.a_personal_stuff.settings.ui.component.VersionMenuSV;
 import m.co.rh.id.anavigator.StatefulView;
@@ -39,6 +40,10 @@ public class SettingsPage extends StatefulView<Activity> implements NavOnActivit
         mStatefulViews.add(themeMenuSV);
         AlertSettingsMenuSV alertSettingsMenuSV = new AlertSettingsMenuSV();
         mStatefulViews.add(alertSettingsMenuSV);
+        // device-security grouping: the auth-gated app lock toggle sits with
+        // the other device-level options, before the data-management section
+        SecurityMenuSV securityMenuSV = new SecurityMenuSV();
+        mStatefulViews.add(securityMenuSV);
         mAutoBackupMenuSV = new AutoBackupMenuSV();
         mStatefulViews.add(mAutoBackupMenuSV);
         // data-management grouping: the location editor sits with the other

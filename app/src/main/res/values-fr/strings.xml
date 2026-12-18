@@ -252,6 +252,13 @@
     <string name="action_set_location">Définir l\'emplacement</string>
     <string name="title_select_tags">Sélectionner des étiquettes</string>
     <string name="action_add_new_tag">Ajouter une nouvelle étiquette</string>
+    <!-- Verrouillage de l\'application par biométrie -->
+    <string name="app_lock_title">Personal Stuff est verrouillée</string>
+    <string name="app_lock_description">Déverrouillez pour continuer</string>
+    <string name="app_lock_unlock_button">Déverrouiller</string>
+    <string name="app_lock_no_auth">Le verrouillage d\'écran ou la biométrie n\'est pas disponible. Configurez un verrouillage d\'écran dans les paramètres de l\'appareil, puis rouvrez l\'application.</string>
+    <string name="app_lock_open_security_settings">Ouvrir les paramètres de sécurité</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Voulez-vous vraiment supprimer %1$d élément ? Tout ce qui a été enregistré à son sujet sera également supprimé.</item>
         <item quantity="other">Voulez-vous vraiment supprimer %1$d éléments ? Tout ce qui a été enregistré à leur sujet sera également supprimé.</item>

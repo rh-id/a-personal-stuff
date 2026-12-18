@@ -30,4 +30,9 @@
     <string name="auto_backup_last_success">Viimane varundus: %s</string>
     <string name="auto_backup_last_failure">Varundus ebaõnnestus: %s</string>
     <string name="manage_locations">Halda asukohti</string>
+    <string name="security_settings">Turvalisus</string>
+    <string name="settings_use_app_lock">Rakenduse lukk</string>
+    <string name="settings_use_app_lock_unavailable">Selles seadmes pole ekraanilukku ega biomeetriat seadistatud</string>
+    <string name="security_settings_auth_title">Autentige rakenduse luku muutmiseks</string>
+    <string name="security_settings_auth_subtitle">Kinnitage oma isik, et muuta rakenduse luku sätet</string>
 </resources>
