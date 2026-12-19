@@ -49,6 +49,7 @@ import m.co.rh.id.a_personal_stuff.app.provider.command.ImportCmd;
 import m.co.rh.id.a_personal_stuff.base.rx.RxDisposer;
 import m.co.rh.id.a_personal_stuff.base.ui.component.AppBarSV;
 import m.co.rh.id.a_personal_stuff.base.util.UiUtils;
+import m.co.rh.id.a_personal_stuff.barcode.ui.NavBarcodeConfig;
 import m.co.rh.id.a_personal_stuff.item_checklist.ui.page.ItemChecklistDetailPage;
 import m.co.rh.id.a_personal_stuff.item_lending.ui.page.ItemLendingsPage;
 import m.co.rh.id.a_personal_stuff.item_maintenance.ui.page.ItemMaintenanceDetailPage;
@@ -85,6 +86,7 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
     private transient Provider mSvProvider;
     private transient ExecutorService mExecutorService;
     private transient AppNotificationHandler mAppNotificationHandler;
+    private transient NavBarcodeConfig mNavBarcodeConfig;
     private transient RxDisposer mRxDisposer;
     private transient QueryItemCmd mQueryItemCmd;
     private transient DashboardCmd mDashboardCmd;
@@ -146,6 +148,9 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
         mSvProvider = provider.get(IStatefulViewProvider.class);
         mExecutorService = mSvProvider.get(ExecutorService.class);
         mAppNotificationHandler = mSvProvider.get(AppNotificationHandler.class);
+        // launcher-shortcut "scan barcode" destination (same page the item
+        // list's scan button pushes)
+        mNavBarcodeConfig = mSvProvider.get(NavBarcodeConfig.class);
         mRxDisposer = mSvProvider.get(RxDisposer.class);
         mQueryItemCmd = mSvProvider.get(QueryItemCmd.class);
         mDashboardCmd = mSvProvider.get(DashboardCmd.class);
@@ -369,6 +374,15 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
                                         ItemsPage.Args.filtered(itemIds, label));
                             }
                         }, throwable -> mLogger.e(TAG, throwable.getMessage(), throwable)));
+        // widget tap-through / launcher shortcut (issue #27): ids recomputed
+        // at delivery time on the executor (see the helpers below)
+        mRxDisposer.add("createView_onWidgetNav",
+                mAppNotificationHandler.getWidgetNavFlow()
+                        .observeOn(Schedulers.from(mExecutorService))
+                        .map(this::resolveWidgetNavTarget)
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(this::navigateFromWidget,
+                                throwable -> mLogger.e(TAG, throwable.getMessage(), throwable)));
         mRxDisposer.add("createView_onDashboardData",
                 mDashboardCmd.getDashboardFlow()
                         .observeOn(AndroidSchedulers.mainThread())
@@ -594,6 +608,110 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
                 R.string.filter_label_locations, dashboardData.locationCount);
         mNavigator.push(Routes.ITEMS_PAGE,
                 ItemsPage.Args.filtered(locationItemIds, label));
+    }
+
+    /**
+     * Resolves a widget tap-through / launcher-shortcut navigation request on
+     * the executor thread: for an alert row, the currently affected item ids
+     * are recomputed (blocking Room queries must not run on the main thread).
+     * Shortcut requests pass through untouched.
+     */
+    private WidgetNavTarget resolveWidgetNavTarget(AppNotificationHandler.WidgetNav widgetNav) {
+        if (widgetNav.alertType == null) {
+            return new WidgetNavTarget(widgetNav, null);
+        }
+        Date now = new Date();
+        int leadDays = mSettingsSharedPreferences.getExpiryAlertLeadDays();
+        List<Long> itemIds = mInventoryStatsCalculator.findAlertItemIds(
+                EnumSet.of(widgetNav.alertType), now, leadDays);
+        return new WidgetNavTarget(widgetNav, itemIds);
+    }
+
+    /**
+     * Performs the widget tap-through / launcher-shortcut navigation on the
+     * main thread: the add-item shortcut routes to the same destination the
+     * home page's own add-item button uses, the scan-barcode shortcut pushes
+     * the scanner WITH a route-result listener (see
+     * {@link #handleScanShortcutResult(NavRoute)}), an alert row pushes the
+     * pre-filtered items list with the localized filter chip label, and an
+     * alert that resolved empty since the widget rendered falls back to the
+     * unfiltered list — mirroring the dashboard rows. The widget header is
+     * decorative (no PendingIntent), so the three alert rows are the only
+     * widget tap-throughs. A widget tap is an explicit user action, so the
+     * push happens regardless of the current page.
+     */
+    private void navigateFromWidget(WidgetNavTarget target) {
+        AppNotificationHandler.WidgetNav widgetNav = target.widgetNav;
+        if (widgetNav.shortcut != null) {
+            if (AppNotificationHandler.WIDGET_SHORTCUT_NEW_ITEM.equals(widgetNav.shortcut)) {
+                mNavigator.push(Routes.ITEM_DETAIL_PAGE);
+            } else if (AppNotificationHandler.WIDGET_SHORTCUT_SCAN_BARCODE
+                    .equals(widgetNav.shortcut)) {
+                mNavigator.push(mNavBarcodeConfig.route_scanBarcodePage(),
+                        (navigator, navRoute, activity, currentView) ->
+                                handleScanShortcutResult(navRoute));
+            }
+            return;
+        }
+        List<Long> itemIds = target.itemIds;
+        if (itemIds == null || itemIds.isEmpty()) {
+            // the alerts resolved since the widget rendered; fall back to the
+            // full list
+            mNavigator.push(Routes.ITEMS_PAGE);
+            return;
+        }
+        int labelRes;
+        switch (widgetNav.alertType) {
+            case EXPIRED:
+                labelRes = R.string.filter_label_expired;
+                break;
+            case EXPIRING_SOON:
+                labelRes = R.string.filter_label_expiring_soon;
+                break;
+            default:
+                labelRes = R.string.filter_label_low_stock;
+                break;
+        }
+        Context context = mSvProvider.getContext();
+        String label = context.getString(labelRes, itemIds.size());
+        mNavigator.push(Routes.ITEMS_PAGE, ItemsPage.Args.filtered(itemIds, label));
+    }
+
+    /**
+     * Consumes the scan-barcode shortcut's scanner result. ScanBarcodePage
+     * ALWAYS finishes with {@code pop(Result.with(...))} (a null barcode on
+     * cancel), so the result listener is load-bearing: pushing without one
+     * would silently discard the scan. Mirrors ItemListSV's scan-to-recall
+     * behavior: a UNIQUE barcode match opens that item's detail page,
+     * anything else (no match, several matches, or a canceled/empty scan)
+     * falls back to the full items list — unlike the item list, HomePage has
+     * no search box to feed the barcode into.
+     */
+    private void handleScanShortcutResult(NavRoute navRoute) {
+        String barcode = mNavBarcodeConfig.result_scanBarcodePage_barcode(navRoute);
+        if (barcode == null) {
+            return;
+        }
+        // keyed RxDisposer subscription: a re-scan replaces the previous
+        // lookup instead of stacking duplicates (the cmd runs its DAO call
+        // on the executor internally)
+        mRxDisposer.add("home_scan_shortcut_result",
+                mQueryItemCmd.findItemStatesByBarcode(barcode)
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe((itemStates, throwable) -> {
+                            if (throwable != null) {
+                                Throwable cause = throwable.getCause();
+                                if (cause == null) cause = throwable;
+                                mLogger.e(TAG, cause.getMessage(), cause);
+                                return;
+                            }
+                            if (itemStates.size() == 1) {
+                                mNavigator.push(Routes.ITEM_DETAIL_PAGE,
+                                        ItemDetailPage.Args.forUpdate(itemStates.get(0)));
+                            } else {
+                                mNavigator.push(Routes.ITEMS_PAGE);
+                            }
+                        }));
     }
 
     /**
@@ -1040,6 +1158,23 @@ public class HomePage extends StatefulView<Activity> implements RequireComponent
             ItemState itemState = result.getItemState();
             mNavigator.push(Routes.ITEM_MAINTENANCE_DETAIL_PAGE,
                     ItemMaintenanceDetailPage.Args.with(itemState.getItemId()));
+        }
+    }
+
+    /**
+     * Widget tap-through navigation request paired with its executor-time
+     * resolution: {@code itemIds} is null for shortcut requests and for
+     * alert rows whose id set could not be computed (the shortcut branch
+     * never needs it).
+     */
+    private static final class WidgetNavTarget {
+        private final AppNotificationHandler.WidgetNav widgetNav;
+        private final List<Long> itemIds;
+
+        private WidgetNavTarget(AppNotificationHandler.WidgetNav widgetNav,
+                                List<Long> itemIds) {
+            this.widgetNav = widgetNav;
+            this.itemIds = itemIds;
         }
     }
 }

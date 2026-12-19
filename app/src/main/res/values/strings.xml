@@ -264,6 +264,12 @@
     <string name="app_lock_no_auth">Screen lock or biometrics are not available. Set up a screen lock in device settings, then reopen the app.</string>
     <string name="app_lock_open_security_settings">Open security settings</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). Row
+         labels reuse the dashboard vocabulary (title_dashboard_*,
+         dashboard_expired_label); only the genuinely new terms live here. -->
+    <string name="widget_locked">Locked</string>
+    <string name="widget_inventory_description">Inventory totals with expired, expiring soon and low stock counts</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Are you sure you want to delete %1$d item? Everything recorded about it will be deleted too.</item>
         <item quantity="other">Are you sure you want to delete %1$d items? Everything recorded about them will be deleted too.</item>

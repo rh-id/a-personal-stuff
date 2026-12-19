@@ -259,6 +259,10 @@
     <string name="app_lock_no_auth">Skjermlås eller biometri er ikkje tilgjengeleg. Sett opp ein skjermlås i innstillingane på eininga, og opna appen på nytt.</string>
     <string name="app_lock_open_security_settings">Opna tryggleiksinnstillingar</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">Låst</string>
+    <string name="widget_inventory_description">Behaldning: totalt, utgått, går ut snart, lågt lager</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Er du sikker på at du vil slette %1$d gjenstand? Alt som er registrert om den vert òg sletta.</item>
         <item quantity="other">Er du sikker på at du vil slette %1$d gjenstandar? Alt som er registrert om dei vert òg sletta.</item>

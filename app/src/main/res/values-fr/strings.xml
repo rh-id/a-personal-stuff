@@ -259,6 +259,10 @@
     <string name="app_lock_no_auth">Le verrouillage d\'écran ou la biométrie n\'est pas disponible. Configurez un verrouillage d\'écran dans les paramètres de l\'appareil, puis rouvrez l\'application.</string>
     <string name="app_lock_open_security_settings">Ouvrir les paramètres de sécurité</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">Verrouillé</string>
+    <string name="widget_inventory_description">Inventaire : total, expirés, expirent bientôt, stock faible</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Voulez-vous vraiment supprimer %1$d élément ? Tout ce qui a été enregistré à son sujet sera également supprimé.</item>
         <item quantity="other">Voulez-vous vraiment supprimer %1$d éléments ? Tout ce qui a été enregistré à leur sujet sera également supprimé.</item>

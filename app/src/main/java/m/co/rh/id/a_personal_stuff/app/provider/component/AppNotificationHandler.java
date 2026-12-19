@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ShortcutManager;
 import android.os.Build;
 import android.text.TextUtils;
 
@@ -48,6 +49,24 @@ import m.co.rh.id.aprovider.Provider;
 
 public class AppNotificationHandler implements IItemReminderNotificationHandler, ILendingNotificationHandler, AppLockManager.PendingIntentProcessor {
     static final String KEY_INT_REQUEST_ID = "KEY_INT_REQUEST_ID";
+    /**
+     * Widget tap-through extra (issue #27): the tapped alert row as the name
+     * of an {@link InventoryStatsCalculator.AlertType}
+     * ("EXPIRED"/"EXPIRING_SOON"/"LOW_STOCK"). Present on the PendingIntent
+     * built by InventoryWidgetProvider.
+     */
+    public static final String KEY_STRING_WIDGET_ALERT_TYPE = "KEY_STRING_WIDGET_ALERT_TYPE";
+    /**
+     * Launcher-shortcut extra (issue #27): one of
+     * {@link #WIDGET_SHORTCUT_NEW_ITEM} / {@link #WIDGET_SHORTCUT_SCAN_BARCODE}.
+     * Present on the static shortcut intents declared in res/xml/shortcuts.xml.
+     */
+    public static final String KEY_STRING_WIDGET_SHORTCUT = "KEY_STRING_WIDGET_SHORTCUT";
+    public static final String WIDGET_SHORTCUT_NEW_ITEM = "new_item";
+    public static final String WIDGET_SHORTCUT_SCAN_BARCODE = "scan_barcode";
+    /** Static shortcut ids in res/xml/shortcuts.xml (for reportShortcutUsed). */
+    public static final String SHORTCUT_ID_ADD_ITEM = "add_item";
+    public static final String SHORTCUT_ID_SCAN_BARCODE = "scan_barcode";
     public static final String CHANNEL_ID_INVENTORY_ALERT = "CHANNEL_ID_INVENTORY_ALERT";
     public static final String GROUP_KEY_INVENTORY_ALERT = "GROUP_KEY_INVENTORY_ALERT";
 
@@ -64,6 +83,7 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
     private QueueSubject<ItemReminder> mItemReminderSubject;
     private QueueSubject<ItemLending> mItemLendingSubject;
     private QueueSubject<Long> mInventoryAlertSubject;
+    private QueueSubject<WidgetNav> mWidgetNavSubject;
 
     public AppNotificationHandler(Provider provider) {
         mAppContext = provider.getContext().getApplicationContext();
@@ -76,6 +96,7 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
         mItemReminderSubject = new QueueSubject<>();
         mItemLendingSubject = new QueueSubject<>();
         mInventoryAlertSubject = new QueueSubject<>();
+        mWidgetNavSubject = new QueueSubject<>();
     }
 
     public void removeNotification(Intent intent) {
@@ -91,6 +112,22 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
     }
 
     public void processNotification(@NonNull Intent intent) {
+        // widget tap-through / launcher-shortcut branch (issue #27): keyed on
+        // the dedicated extras, checked BEFORE the notification requestId
+        // branch so a plain "open app" widget tap without extras falls
+        // through harmlessly (no requestId, no widget extras → no-op)
+        String shortcut = intent.getStringExtra(KEY_STRING_WIDGET_SHORTCUT);
+        if (shortcut != null) {
+            reportShortcutUsed(shortcut);
+            mWidgetNavSubject.onNext(new WidgetNav(null, shortcut));
+            return;
+        }
+        InventoryStatsCalculator.AlertType widgetAlertType =
+                parseWidgetAlertType(intent.getStringExtra(KEY_STRING_WIDGET_ALERT_TYPE));
+        if (widgetAlertType != null) {
+            mWidgetNavSubject.onNext(new WidgetNav(widgetAlertType, null));
+            return;
+        }
         Integer requestId = getRequestId(intent);
         if (requestId != null) {
             mExecutorService.execute(() -> {
@@ -263,6 +300,71 @@ public class AppNotificationHandler implements IItemReminderNotificationHandler,
 
     public Flowable<Long> getInventoryAlertFlow() {
         return Flowable.fromObservable(mInventoryAlertSubject, BackpressureStrategy.BUFFER);
+    }
+
+    /**
+     * Widget tap-through / launcher-shortcut navigation requests (issue #27),
+     * published by {@link #processNotification(Intent)} when an intent carries
+     * {@link #KEY_STRING_WIDGET_ALERT_TYPE} or {@link #KEY_STRING_WIDGET_SHORTCUT}.
+     * HomePage subscribes and performs the navigation — like the other queue
+     * flows here, processNotification has no navigator, and the QueueSubject
+     * replay preserves cold-start ordering (MainActivity.onCreate runs before
+     * HomePage exists to subscribe).
+     */
+    public Flowable<WidgetNav> getWidgetNavFlow() {
+        return Flowable.fromObservable(mWidgetNavSubject, BackpressureStrategy.BUFFER);
+    }
+
+    private static InventoryStatsCalculator.AlertType parseWidgetAlertType(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return InventoryStatsCalculator.AlertType.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            // unknown extra value (stale intent from an older build): no-op
+            return null;
+        }
+    }
+
+    private void reportShortcutUsed(String shortcutExtra) {
+        // optional usage signal for the launcher's shortcut ranking; a
+        // telemetry failure must never break the navigation
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
+            return;
+        }
+        String shortcutId;
+        if (WIDGET_SHORTCUT_NEW_ITEM.equals(shortcutExtra)) {
+            shortcutId = SHORTCUT_ID_ADD_ITEM;
+        } else if (WIDGET_SHORTCUT_SCAN_BARCODE.equals(shortcutExtra)) {
+            shortcutId = SHORTCUT_ID_SCAN_BARCODE;
+        } else {
+            return;
+        }
+        try {
+            ShortcutManager shortcutManager =
+                    mAppContext.getSystemService(ShortcutManager.class);
+            if (shortcutManager != null) {
+                shortcutManager.reportShortcutUsed(shortcutId);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Navigation request raised by a home-screen widget tap or a launcher
+     * shortcut (issue #27). Exactly one of the two selectors is non-null.
+     */
+    public static class WidgetNav {
+        /** Nullable — the tapped widget alert row. */
+        public final InventoryStatsCalculator.AlertType alertType;
+        /** Nullable — one of the WIDGET_SHORTCUT_* kinds. */
+        public final String shortcut;
+
+        WidgetNav(InventoryStatsCalculator.AlertType alertType, String shortcut) {
+            this.alertType = alertType;
+            this.shortcut = shortcut;
+        }
     }
 
     @SuppressLint("MissingPermission") // NotificationPermissionHelper.canPostNotifications is the permission check

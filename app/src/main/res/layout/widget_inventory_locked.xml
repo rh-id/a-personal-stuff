@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    "Locked" placeholder for the home-screen inventory widget (issue #27):
+    shown by the render worker while the app-lock session is locked (and as
+    the widget's initialLayout, safe-by-default until the first render).
+    RemoteViews-safe framework views only — see widget_inventory.xml. The
+    whole placeholder is tappable and opens the app (to the unlock gate);
+    the brand icon renders a little larger than the data header's, so the
+    placeholder reads as deliberate rather than empty.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_locked_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="16dp"
+    android:background="@drawable/widget_inventory_background"
+    android:clickable="true"
+    android:focusable="true"
+    android:contentDescription="@string/widget_locked">
+
+    <ImageView
+        android:id="@+id/widget_locked_icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:src="@mipmap/ic_launcher"
+        android:scaleType="centerInside"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/widget_text_locked"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/widget_locked"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -258,6 +258,10 @@
     <string name="app_lock_no_auth">屏幕锁定或生物识别不可用。请在设备设置中设置屏幕锁定，然后重新打开应用。</string>
     <string name="app_lock_open_security_settings">打开安全设置</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">已锁定</string>
+    <string name="widget_inventory_description">库存：总数、已过期、即将过期、库存不足</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="other">确定要删除 %1$d 个条目吗？其所有记录信息也将一并删除。</item>
     </plurals>

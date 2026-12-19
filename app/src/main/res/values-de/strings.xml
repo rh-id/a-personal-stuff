@@ -258,6 +258,10 @@
     <string name="app_lock_no_auth">Displaysperre oder Biometrie sind nicht verfügbar. Richte eine Displaysperre in den Geräteeinstellungen ein und öffne die App erneut.</string>
     <string name="app_lock_open_security_settings">Sicherheitseinstellungen öffnen</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">Gesperrt</string>
+    <string name="widget_inventory_description">Inventar: Gesamtanzahl, abgelaufen, läuft bald ab, geringer Bestand</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>
         <item quantity="other">Möchten Sie %1$d Artikel wirklich löschen? Alles, was dazu erfasst wurde, wird ebenfalls gelöscht.</item>

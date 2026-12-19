@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget background: static theming on purpose (deliberate v1 decision) —
+    RemoteViews cannot resolve theme attrs (?attr/colorSurface) or Material
+    You dynamic colors in the launcher process, so the widget pins explicit
+    day/night color resources (values-night) instead of dynamic color.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="16dp" />
+    <solid android:color="@color/widget_background" />
+</shape>

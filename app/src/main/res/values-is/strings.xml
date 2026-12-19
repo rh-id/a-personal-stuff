@@ -259,6 +259,10 @@
     <string name="app_lock_no_auth">Skjálæsing eða líffræðileg auðkenning er ekki tiltæk. Settu upp skjálæsingu í kerfisstillingum og opnaðu forritið aftur.</string>
     <string name="app_lock_open_security_settings">Opna öryggisstillingar</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">Læst</string>
+    <string name="widget_inventory_description">Birgðir: allt, útrunnið, rennur út fljótlega, lágar birgðir</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Ertu viss um að þú viljir eyða %1$d hlut? Öllu sem skráð er um hann verður eytt líka.</item>
         <item quantity="other">Ertu viss um að þú viljir eyða %1$d hlutum? Öllu sem skráð er um þá verður eytt líka.</item>

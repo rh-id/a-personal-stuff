@@ -10,6 +10,7 @@ import java.util.Date;
 
 import m.co.rh.id.a_personal_stuff.app.provider.component.AppNotificationHandler;
 import m.co.rh.id.a_personal_stuff.app.provider.component.InventoryStatsCalculator;
+import m.co.rh.id.a_personal_stuff.app.widget.InventoryWidgetProvider;
 import m.co.rh.id.a_personal_stuff.base.BaseApplication;
 import m.co.rh.id.a_personal_stuff.base.util.NotificationPermissionHelper;
 import m.co.rh.id.a_personal_stuff.settings.provider.component.SettingsSharedPreferences;
@@ -30,6 +31,16 @@ public class AlertDigestWorker extends Worker {
         try {
             Provider provider = BaseApplication.of(getApplicationContext()).getProvider();
             SettingsSharedPreferences settings = provider.get(SettingsSharedPreferences.class);
+            // widget refresh piggybacks the daily digest schedule BEFORE the
+            // alert-pref early return (issue #27): a user with both alert
+            // notification prefs off still gets the daily widget data refresh
+            // (the digest posting itself stays pref-gated below; the render
+            // worker applies its own pinned-widget + lock checks)
+            try {
+                InventoryWidgetProvider.enqueueRenderOneShot(getApplicationContext());
+            } catch (Throwable ignored) {
+                // a widget refresh failure must never break the digest
+            }
             boolean expiryEnabled = settings.isExpiryAlertEnabled();
             boolean lowStockEnabled = settings.isLowStockAlertEnabled();
             if (!expiryEnabled && !lowStockEnabled) {

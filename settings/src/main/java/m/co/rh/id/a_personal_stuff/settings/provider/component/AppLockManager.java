@@ -6,6 +6,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import co.rh.id.lib.rx3_utils.subject.QueueSubject;
+import io.reactivex.rxjava3.core.BackpressureStrategy;
+import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.disposables.Disposable;
 import m.co.rh.id.aprovider.Provider;
 
@@ -46,7 +49,8 @@ import m.co.rh.id.aprovider.Provider;
  * </ul>
  * All access happens on the main thread (activity lifecycle, navigator
  * callbacks, and the BiometricPrompt executor are all main-thread), so the
- * mutable state needs no locking.
+ * mutable state needs no locking — with ONE exception: {@link #mUnlocked} is
+ * volatile (see its field javadoc).
  */
 public class AppLockManager {
 
@@ -96,7 +100,29 @@ public class AppLockManager {
      * what the subscription does.
      */
     private final Disposable mAppLockEnabledSubscription;
-    private boolean mUnlocked;
+    /**
+     * Volatile on purpose: besides the main thread (activity lifecycle,
+     * navigator callbacks) this flag is ALSO read from WorkManager threads —
+     * the inventory widget render worker (issue #27) calls {@link
+     * #isLocked()} off-main to decide between the data and the "Locked"
+     * placeholder render. Without the volatile write the widget could keep
+     * showing stale lock state after an unlock (no happens-before edge from
+     * the unlocking thread to the worker thread).
+     */
+    private volatile boolean mUnlocked;
+    /**
+     * Unlock funnel for the widget refresh (issue #27): fed by {@link
+     * #markUnlocked()} itself, so EVERY unlock trigger site is covered
+     * through this single seam — LockPage's successful authentication,
+     * MainActivity's restore-gate trust veto and background-return trust
+     * veto, HomePage's cold-start trust veto, and the mid-session pref
+     * enable (whose emission is a deliberately redundant, harmless render —
+     * the widget render worker re-checks {@link #isLocked()} anyway).
+     * QueueSubject (the AppNotificationHandler relay pattern) so a subscriber
+     * registering after an unlock — the async provider wiring can complete
+     * after HomePage.initState — still receives the emission.
+     */
+    private final QueueSubject<Object> mUnlockedSubject = new QueueSubject<>();
     /**
      * Set when the activity leaves the foreground ({@link #onBackgrounded()}),
      * consumed exactly once by {@link #consumeBackgroundedReturn()}. The LOCK
@@ -167,9 +193,25 @@ public class AppLockManager {
      * Marks this process authenticated. MUST be called BEFORE the unlock
      * navigation mutation so the lock-gate listener (which observes every
      * route change) does not immediately re-push the lock page.
+     * <p>
+     * Also feeds the unlock funnel ({@link #getUnlockedFlow()}) consumed by
+     * the :app module's WidgetRefreshCoordinator so the home-screen widget
+     * re-renders as soon as the session unlocks (see the field javadoc for
+     * why the funnel lives here).
      */
     public void markUnlocked() {
         mUnlocked = true;
+        mUnlockedSubject.onNext(Boolean.TRUE);
+    }
+
+    /**
+     * @return a replaying flow of unlock transitions (one emission per
+     * {@link #markUnlocked()} call), for process-lifetime subscribers that
+     * must react to the session becoming unlocked regardless of which of the
+     * unlock trigger sites ran.
+     */
+    public Flowable<Object> getUnlockedFlow() {
+        return Flowable.fromObservable(mUnlockedSubject, BackpressureStrategy.BUFFER);
     }
 
     /**

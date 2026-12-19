@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Home-screen inventory widget (issue #27).
+    RemoteViews-safe layout: ONLY framework views (LinearLayout/TextView/
+    ImageView). No ConstraintLayout / AppCompat / Material classes — RemoteViews
+    inflation runs in the LAUNCHER process, which cannot inflate support-library
+    views — and no bare <View> (the divider is an empty TextView). Static
+    theming on purpose: theme attrs (?attr/colorSurface) and Material You
+    dynamic colors cannot be resolved there either, so every color pins an
+    explicit resource with a values-night variant instead of dynamic color.
+    The three alert rows share the remaining cell height equally
+    (layout_weight=1) so the widget fills its cell instead of leaving an empty
+    bottom half at taller sizes.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_inventory_background"
+    android:padding="12dp">
+
+    <!-- Header: brand icon + inventory title, DECORATIVE on purpose — no
+         total count (reads as confusing next to the alert counts) and no
+         PendingIntent, so the three alert rows are the widget's only
+         tappable elements. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/widget_header_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@mipmap/ic_launcher"
+            android:scaleType="centerInside"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/widget_text_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/title_dashboard_inventory"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <!-- Secondary line: the dashboard's total inventory VALUE (currency, not
+         a count — clearly different info); GONE unless
+         InventoryWidgetProvider fills it (null value = no line). -->
+    <TextView
+        android:id="@+id/widget_text_total_value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="26dp"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone" />
+
+    <!-- RemoteViews forbids a bare <View>; an empty TextView paints the
+         same 1dp divider. -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="6dp"
+        android:background="@color/dashboard_divider"
+        android:importantForAccessibility="no" />
+
+    <!-- Alert rows: row icon + label + bold count, each tapping through to
+         the pre-filtered items list. Equal weights stretch them across the
+         whole remaining cell height. Icons/counts are tinted with the
+         severity colors (red expired / amber expiring soon / muted low
+         stock) by InventoryWidgetProvider at render time. -->
+    <LinearLayout
+        android:id="@+id/widget_row_expired"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:minHeight="32dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/dashboard_expired_label">
+
+        <ImageView
+            android:id="@+id/widget_icon_expired"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_dashboard_expired"
+            android:scaleType="centerInside"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/widget_text_expired_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/dashboard_expired_label"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="13sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/widget_text_expired_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_row_expiring"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:minHeight="32dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/title_dashboard_expiring">
+
+        <ImageView
+            android:id="@+id/widget_icon_expiring"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_dashboard_expiring"
+            android:scaleType="centerInside"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/widget_text_expiring_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/title_dashboard_expiring"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="13sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/widget_text_expiring_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_row_low_stock"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:minHeight="32dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/title_dashboard_low_stock">
+
+        <ImageView
+            android:id="@+id/widget_icon_low_stock"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_dashboard_low_stock"
+            android:scaleType="centerInside"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/widget_text_low_stock_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/title_dashboard_low_stock"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="13sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/widget_text_low_stock_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

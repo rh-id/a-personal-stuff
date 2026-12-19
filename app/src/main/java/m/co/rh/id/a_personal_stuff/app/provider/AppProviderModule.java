@@ -9,6 +9,8 @@ import m.co.rh.id.a_personal_stuff.app.provider.component.AutoBackupScheduler;
 import m.co.rh.id.a_personal_stuff.app.provider.component.InventoryAlertScheduler;
 import m.co.rh.id.a_personal_stuff.app.provider.component.InventoryStatsCalculator;
 import m.co.rh.id.a_personal_stuff.app.provider.component.OrphanSweep;
+import m.co.rh.id.a_personal_stuff.app.provider.component.WidgetRefreshCoordinator;
+import m.co.rh.id.a_personal_stuff.app.provider.component.WidgetUpdateScheduler;
 import m.co.rh.id.a_personal_stuff.app.provider.service.ExportService;
 import m.co.rh.id.a_personal_stuff.app.provider.service.StatisticsService;
 import m.co.rh.id.a_personal_stuff.barcode.provider.BarcodeProviderModule;
@@ -56,6 +58,12 @@ public class AppProviderModule implements ProviderModule {
         providerRegistry.registerAsync(InventoryAlertScheduler.class, () -> new InventoryAlertScheduler(provider));
         providerRegistry.registerAsync(AutoBackupScheduler.class, () -> new AutoBackupScheduler(provider));
         providerRegistry.registerAsync(OrphanSweep.class, () -> new OrphanSweep(provider));
+        // widget refresh wiring (issue #27): constructor side effects like the
+        // schedulers — the coordinator owns the change/unlock subscriptions
+        // (ProviderDisposable, disposed with the provider) and the scheduler
+        // enrolls the ~6h periodic render
+        providerRegistry.registerAsync(WidgetUpdateScheduler.class, () -> new WidgetUpdateScheduler(provider));
+        providerRegistry.registerAsync(WidgetRefreshCoordinator.class, () -> new WidgetRefreshCoordinator(provider));
 
         providerRegistry.registerPool(IStatefulViewProvider.class, () -> new StatefulViewProvider(provider));
         // it is safer to register navigator last in case it needs dependency from all above, provider can be passed here

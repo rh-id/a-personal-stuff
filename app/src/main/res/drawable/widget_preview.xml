@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Static widget-picker preview for pre-API-31 launchers (API 31+ launchers
+    render android:previewLayout from inventory_widget_info.xml instead).
+    Hints the redesigned render — drawables cannot contain text, so rows are
+    hinted with rounded rectangles: decorative header (brand icon + title
+    only), thin value line, divider, then three icon+line alert rows tinted
+    with the severity colors (red / amber / muted). The base shape carries a
+    1dp contrasting stroke so the preview also reads on dark launchers. Band
+    insets assume the widget's minimum canvas (~180x110dp).
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="16dp" />
+            <solid android:color="@color/widget_background" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/widget_preview_border" />
+        </shape>
+    </item>
+    <!-- decorative header: brand icon dot + title line (no count) -->
+    <item
+        android:left="12dp"
+        android:right="158dp"
+        android:top="12dp"
+        android:bottom="88dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_primary" />
+        </shape>
+    </item>
+    <item
+        android:left="30dp"
+        android:right="100dp"
+        android:top="14dp"
+        android:bottom="90dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_primary" />
+        </shape>
+    </item>
+    <!-- optional total-value line -->
+    <item
+        android:left="30dp"
+        android:right="120dp"
+        android:top="38dp"
+        android:bottom="66dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_secondary" />
+        </shape>
+    </item>
+    <!-- divider -->
+    <item
+        android:left="12dp"
+        android:right="12dp"
+        android:top="48dp"
+        android:bottom="61dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/dashboard_divider" />
+        </shape>
+    </item>
+    <!-- expired row: red icon hint + muted label + count -->
+    <item
+        android:left="12dp"
+        android:right="158dp"
+        android:top="54dp"
+        android:bottom="40dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_severity_error" />
+        </shape>
+    </item>
+    <item
+        android:left="30dp"
+        android:right="110dp"
+        android:top="57dp"
+        android:bottom="43dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_secondary" />
+        </shape>
+    </item>
+    <item
+        android:left="164dp"
+        android:right="12dp"
+        android:top="56dp"
+        android:bottom="44dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_primary" />
+        </shape>
+    </item>
+    <!-- expiring-soon row: amber icon hint -->
+    <item
+        android:left="12dp"
+        android:right="158dp"
+        android:top="74dp"
+        android:bottom="20dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_severity_warning" />
+        </shape>
+    </item>
+    <item
+        android:left="30dp"
+        android:right="110dp"
+        android:top="77dp"
+        android:bottom="23dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_secondary" />
+        </shape>
+    </item>
+    <item
+        android:left="164dp"
+        android:right="12dp"
+        android:top="76dp"
+        android:bottom="24dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_primary" />
+        </shape>
+    </item>
+    <!-- low-stock row: muted icon hint -->
+    <item
+        android:left="12dp"
+        android:right="158dp"
+        android:top="94dp"
+        android:bottom="0dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_secondary" />
+        </shape>
+    </item>
+    <item
+        android:left="30dp"
+        android:right="110dp"
+        android:top="97dp"
+        android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_secondary" />
+        </shape>
+    </item>
+    <item
+        android:left="164dp"
+        android:right="12dp"
+        android:top="96dp"
+        android:bottom="4dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="2dp" />
+            <solid android:color="@color/widget_text_primary" />
+        </shape>
+    </item>
+</layer-list>

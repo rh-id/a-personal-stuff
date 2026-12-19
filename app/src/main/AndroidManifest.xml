@@ -30,7 +30,26 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Static launcher shortcuts (issue #27): API 25+ only, silently
+                 absent below. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Home-screen inventory widget (issue #27): exported=false like the
+             other app receivers — the system delivers the protected
+             APPWIDGET_UPDATE broadcast regardless. -->
+        <receiver
+            android:name=".app.widget.InventoryWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/inventory_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat;
 
 import m.co.rh.id.a_personal_stuff.app.provider.AppProviderModule;
 import m.co.rh.id.a_personal_stuff.app.provider.NavigatorProvider;
+import m.co.rh.id.a_personal_stuff.app.widget.InventoryWidgetProvider;
 import m.co.rh.id.a_personal_stuff.base.BaseApplication;
 import m.co.rh.id.a_personal_stuff.settings.provider.component.AppLockManager;
 import m.co.rh.id.alogger.ILogger;
@@ -44,6 +45,13 @@ public class MainApplication extends BaseApplication {
             public void onReceive(Context context, Intent intent) {
                 try {
                     mProvider.get(AppLockManager.class).markLocked();
+                    // widget lock-race hook (issue #27): re-request the widget
+                    // render on every screen-off. REPLACE cancels any
+                    // in-flight data render, and the worker's fresh
+                    // isLocked() decides placeholder vs data — so lock-
+                    // disabled users keep their data widget instead of it
+                    // blanking on a screen-off.
+                    InventoryWidgetProvider.enqueueRenderOneShot(getApplicationContext());
                 } catch (Throwable ignored) {
                     // a broadcast must never crash the process (provider
                     // disposed on crash-exit, factory failure, ...)

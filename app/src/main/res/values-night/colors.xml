@@ -5,4 +5,10 @@
     <color name="dashboard_divider">#1FFFFFFF</color>
     <!-- Night variant of location_chip_background (12%-alpha white). -->
     <color name="location_chip_background">#1FFFFFFF</color>
+    <!-- Night variants of the home-screen inventory widget palette. -->
+    <color name="widget_background">#1C241B</color>
+    <color name="widget_text_primary">#E8E8E8</color>
+    <color name="widget_text_secondary">#9E9E9E</color>
+    <color name="widget_severity_error">#EF5350</color>
+    <color name="widget_severity_warning">#FFB300</color>
 </resources>

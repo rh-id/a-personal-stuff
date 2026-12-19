@@ -6,4 +6,19 @@
     <!-- Chip overlay for the item-card location label: matches the default
      Material chip background (12%-alpha onSurface over the card surface). -->
     <color name="location_chip_background">#1F000000</color>
+    <!-- Home-screen inventory widget (issue #27): static palette on purpose —
+     RemoteViews cannot resolve theme attrs or Material You dynamic colors
+     in the launcher process; day/night is handled by the values-night
+     variants of these resources. -->
+    <color name="widget_background">#F1F8E9</color>
+    <color name="widget_text_primary">#212121</color>
+    <color name="widget_text_secondary">#616161</color>
+    <!-- Severity accents (red = expired, amber = expiring soon; low stock
+     stays muted): the dashboard's alert palette tones, applied to the row
+     counts and icon tints only when the alert is live. -->
+    <color name="widget_severity_error">#D32F2F</color>
+    <color name="widget_severity_warning">#FF8F00</color>
+    <!-- Static preview border so the previewImage reads on both light and
+     dark widget pickers (single definition, no night variant on purpose). -->
+    <color name="widget_preview_border">#808A8A8A</color>
 </resources>

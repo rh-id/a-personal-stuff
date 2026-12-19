@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Home-screen inventory widget (issue #27). updatePeriodMillis is a 12h
+    SYSTEM safety net only (one-shot renders + the ~6h periodic work cover
+    the event-driven refreshes). initialLayout is the LOCKED placeholder:
+    safe-by-default until the first render decides (the render worker never
+    shows item data while the app-lock session is locked). previewLayout is
+    an API 31+ attr — older platforms ignore it and fall back to previewImage.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:updatePeriodMillis="43200000"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget_inventory_locked"
+    android:previewImage="@drawable/widget_preview"
+    android:previewLayout="@layout/widget_inventory"
+    android:description="@string/widget_inventory_description" />

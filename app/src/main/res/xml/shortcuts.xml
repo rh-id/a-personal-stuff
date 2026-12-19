@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Static launcher shortcuts (issue #27): API 25+ only, silently absent on
+    older platforms. Each intent lands on the singleTop MainActivity with the
+    KEY_STRING_WIDGET_SHORTCUT extra; MainActivity funnels it through
+    AppNotificationHandler.processNotification → HomePage's widget-nav
+    subscription (which routes to the same destinations the in-app entries
+    use, honoring the app lock's stash/replay while locked). Shortcut ids
+    must stay in sync with the SHORTCUT_ID_* constants in
+    AppNotificationHandler (reportShortcutUsed).
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_item"
+        android:enabled="true"
+        android:icon="@drawable/ic_post_add_black"
+        android:shortcutShortLabel="@string/title_add_item"
+        android:shortcutLongLabel="@string/title_add_item">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="m.co.rh.id.a_personal_stuff"
+            android:targetClass="m.co.rh.id.a_personal_stuff.app.MainActivity">
+            <extra
+                android:name="KEY_STRING_WIDGET_SHORTCUT"
+                android:value="new_item" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan_barcode"
+        android:enabled="true"
+        android:icon="@drawable/ic_scanner_black"
+        android:shortcutShortLabel="@string/scan"
+        android:shortcutLongLabel="@string/scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="m.co.rh.id.a_personal_stuff"
+            android:targetClass="m.co.rh.id.a_personal_stuff.app.MainActivity">
+            <extra
+                android:name="KEY_STRING_WIDGET_SHORTCUT"
+                android:value="scan_barcode" />
+        </intent>
+    </shortcut>
+</shortcuts>

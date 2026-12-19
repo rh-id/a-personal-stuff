@@ -259,6 +259,10 @@
     <string name="app_lock_no_auth">Il blocco schermo o la biometria non è disponibile. Configura un blocco schermo nelle impostazioni del dispositivo, poi riapri l\'app.</string>
     <string name="app_lock_open_security_settings">Apri impostazioni di sicurezza</string>
 
+    <!-- Home-screen inventory widget + launcher shortcuts (issue #27). -->
+    <string name="widget_locked">Bloccato</string>
+    <string name="widget_inventory_description">Inventario: totale, scaduti, in scadenza, scorta bassa</string>
+
     <plurals name="plural_confirm_delete_items">
         <item quantity="one">Sei sicuro di voler eliminare %1$d elemento? Anche tutto ciò che è stato registrato al suo riguardo verrà eliminato.</item>
         <item quantity="other">Sei sicuro di voler eliminare %1$d elementi? Anche tutto ciò che è stato registrato al loro riguardo verrà eliminato.</item>
