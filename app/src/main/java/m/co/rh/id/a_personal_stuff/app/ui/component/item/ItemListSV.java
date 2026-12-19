@@ -297,7 +297,15 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
                             // archive side into the adapter (main mode skips
                             // archived import rows, archived mode admits archived
                             // rows only). Mismatching rows arrive via refresh.
-                            if (itemState.isArchived() == mArchivedMode) {
+                            // The live-append additionally requires NO active
+                            // narrowing filter — see shouldLiveAppend's javadoc
+                            // for the widget tap-through repro it fixes; the
+                            // location refetch below still runs for EVERY added
+                            // row (the paths map needs it even when the row is
+                            // not appended).
+                            if (shouldLiveAppend(getItemFilter(), getFilterTags(),
+                                    getFilterLocationIds(), mSearchString.getValue(),
+                                    itemState.isArchived() == mArchivedMode)) {
                                 mItemRecyclerViewAdapter.notifyItemAdded(itemState);
                                 recyclerView.scrollToPosition(0);
                             }
@@ -692,6 +700,44 @@ public class ItemListSV extends StatefulView<Activity> implements RequireCompone
      */
     public LinkedHashSet<Long> getFilterLocationIds() {
         return mPagedItemCmd.getFilterLocationIds();
+    }
+
+    /**
+     * Whether the search box currently holds a non-empty string — the LIVE
+     * text state (the debounced PagedItemCmd query follows within 700ms),
+     * which is the signal the user reads as "I am searching".
+     */
+    private boolean isSearchActive() {
+        String search = mSearchString.getValue();
+        return search != null && !search.isEmpty();
+    }
+
+    /**
+     * The live-append guard for the {@code createView_onItemAdded} handler:
+     * appending the added row straight into the adapter bypasses
+     * PagedItemCmd's query, so it is safe ONLY when nothing narrows the list
+     * — no item-id-set filter (non-null, an EMPTY set filters everything
+     * out), no tag/location filter (null or EMPTY = inactive per the setter
+     * contracts), no live search text — AND the row sits on this list's side
+     * of the archive boundary. Under any narrowing filter the row is skipped
+     * and arrives via the next refresh (SwipeRefreshLayout / cmd refresh):
+     * widget tap-through repro — adding an item while the "Expired (N)"
+     * id-set filter was on appended a non-matching row into the filtered
+     * list. Membership is deliberately NOT checked: a matching row under an
+     * active filter is skipped too (conservative; refresh reconciles order
+     * and paging as well). Pure + package-private so the androidTest suite
+     * can drive the decision matrix without inflating the SV's view tree.
+     */
+    static boolean shouldLiveAppend(List<Long> itemFilter,
+                                    Collection<String> filterTags,
+                                    Collection<Long> filterLocationIds,
+                                    String search,
+                                    boolean archivedModeMatches) {
+        boolean hasNarrowingFilter = itemFilter != null
+                || (filterTags != null && !filterTags.isEmpty())
+                || (filterLocationIds != null && !filterLocationIds.isEmpty())
+                || (search != null && !search.isEmpty());
+        return !hasNarrowingFilter && archivedModeMatches;
     }
 
     public void refresh() {
