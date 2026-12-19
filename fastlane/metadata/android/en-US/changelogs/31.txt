@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Features:
+* Home-screen inventory widget with item count and shortcuts into the app
+* Biometric app lock: requires biometric unlock when opening the app and re-locks after the screen turns off
+
+Fixes:
+* App no longer gets stuck on the splash screen after process death
+* Filtered items list no longer appends rows that do not match the active filter

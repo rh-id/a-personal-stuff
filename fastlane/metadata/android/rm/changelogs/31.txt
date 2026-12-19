@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Novas funcziuns:
+* Widget da provisiun sin il visur principal cun il dumber d'objects e scursanidas en l'applicaziun
+* Bloccada biometrica da l'applicaziun: pretenda la sblocada biometrica a l'avertura da l'applicaziun e blocchescha puspè suenter che il visur sa stua
+
+Correcziuns:
+* L'applicaziun na resta pli bloccada sin il splash screen suenter che il process è vegnì terminà
+* La glista filtrada d'objects na agiunta pli lingias che correspundan betg al filtr activ

@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Neue Funktionen:
+* Inventar-Widget für den Startbildschirm mit Artikelanzahl und Shortcuts in die App
+* Biometrische App-Sperre: verlangt biometrisches Entsperren beim Öffnen der App und sperrt nach dem Abschalten des Bildschirms wieder
+
+Fehlerbehebungen:
+* Die App hängt nach dem Beenden des Prozesses nicht mehr auf dem Splash-Screen fest
+* Die gefilterte Artikelliste fügt keine Zeilen mehr an, die dem aktiven Filter nicht entsprechen

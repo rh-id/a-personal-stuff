@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Nuove funzionalità:
+* Widget dell'inventario nella schermata Home con il conteggio degli elementi e scorciatoie verso l'app
+* Blocco biometrico dell'app: richiede lo sblocco biometrico all'apertura dell'app e si riattiva dopo lo spegnimento dello schermo
+
+Correzioni:
+* L'app non rimane più bloccata sulla splash screen dopo la morte del processo
+* L'elenco degli elementi filtrati non aggiunge più righe che non corrispondono al filtro attivo

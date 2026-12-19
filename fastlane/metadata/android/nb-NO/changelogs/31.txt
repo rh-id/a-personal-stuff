@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Nye funksjoner:
+* Beholdnings-widget på hjemskjermen med antall gjenstander og snarveier inn i appen
+* Biometrisk app-lås: krever biometrisk opplåsing når appen åpnes og låser seg igjen etter at skjermen slås av
+
+Feilrettinger:
+* Appen henger ikke lenger fast på splash-skjermen etter at prosessen dør
+* Den filtrerte gjenstandslisten legger ikke lenger til rader som ikke samsvarer med det aktive filteret

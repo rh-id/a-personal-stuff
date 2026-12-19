@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Nouvelles fonctionnalités :
+* Widget d'inventaire sur l'écran d'accueil avec le nombre d'éléments et des raccourcis vers l'application
+* Verrouillage biométrique de l'application : exige un déverrouillage biométrique à l'ouverture de l'application et se verrouille à nouveau une fois l'écran éteint
+
+Corrections :
+* L'application ne reste plus bloquée sur l'écran de démarrage après la mort du processus
+* La liste filtrée des éléments n'ajoute plus de lignes ne correspondant pas au filtre actif

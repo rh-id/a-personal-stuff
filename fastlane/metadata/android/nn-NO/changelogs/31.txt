@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Nye funksjonar:
+* Behaldnings-miniprogram på heimskjermen med talet på gjenstandar og snarvegar inn i appen
+* Biometrisk App-lås: krev biometrisk opplåsing når appen blir opna og låser seg att etter at skjermen blir slått av
+
+Feilrettingar:
+* Appen henger ikkje lenger fast på splash-skjermen etter at prosessen døyr
+* Den filtrerte lista over gjenstandar legg ikkje lenger til rader som ikkje samsvarer med det aktive filteret

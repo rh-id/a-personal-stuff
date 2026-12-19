@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Nýir eiginleikar:
+* Birgðagræja á heimaskjánum með fjölda hluta og flýtileiðir inn í forritið
+* Líffræðileg forritslæsing: krefst líffræðilegrar auðkenningar við opnun forritsins og læsist aftur þegar skjárinn slokknar
+
+Villuleiðréttingar:
+* Forritið festist ekki lengur á upphafsskjá eftir að ferlið deyr
+* Síaður hlutalisti bætir ekki lengur við línum sem passa ekki við virku síuna

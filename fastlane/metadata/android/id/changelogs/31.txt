@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Fitur Baru:
+* Widget inventaris di layar utama dengan jumlah item dan pintasan ke dalam aplikasi
+* Kunci aplikasi biometrik: meminta buka kunci biometrik saat membuka aplikasi dan mengunci kembali setelah layar mati
+
+Perbaikan:
+* Aplikasi tidak lagi terjebak di splash screen setelah proses dimatikan
+* Daftar item yang difilter tidak lagi menambahkan baris yang tidak cocok dengan filter aktif

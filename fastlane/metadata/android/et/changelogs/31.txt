@@ -1,0 +1,9 @@
+Release 2.7.0+31
+
+Uued funktsioonid:
+* Laoseisu vidin avakuval: esemete arv ja otseteed rakendusse
+* Biomeetriline rakenduse lukk: nõuab rakenduse avamisel biomeetrilist avamist ja lukustub uuesti pärast ekraani väljalülitamist
+
+Veaparandused:
+* Rakendus ei jää enam käivitusekraanile järele ootama pärast protsessi surma
+* Filtreeritud esemete loend ei lisa enam ridu, mis ei vasta aktiivsele filtrile
